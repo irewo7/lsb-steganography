@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Üretilen veriler (toplu_gomme.py ile yeniden üretilir)
+gomulu_*/
+
+# Yerel, yüklenmeyecek klasörler
+eski/
+temiz_tum/
+
+# İşletim sistemi
+.DS_Store
+Thumbs.db
+temiz/
