@@ -3,8 +3,8 @@ import cv2
 import numpy as np
 
 TEMIZ_KLASOR = "temiz"
-ORANLAR = [10, 25, 50, 100]  # doluluk yüzdeleri
-TOHUM = 42  # aynı sonucu tekrar üretebilmek için sabit sayı
+ORANLAR = [10, 25, 50, 100]  
+TOHUM = 42  
 
 rng = np.random.default_rng(TOHUM)
 
@@ -35,7 +35,7 @@ for dosya in sorted(os.listdir(TEMIZ_KLASOR)):
         yol = os.path.join("gomulu_" + str(oran), dosya)
         cv2.imwrite(yol, gomulu)
 
-        # kontrol: kaydedilen dosyadan bitleri geri okuyup karşılaştır
+       
         geri = cv2.imread(yol).flatten()[:len(bitler)] & 1
         if not np.array_equal(geri, bitler):
             print("UYARI: bitler tutmadı ->", yol)
