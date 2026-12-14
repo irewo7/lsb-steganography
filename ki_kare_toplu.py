@@ -4,9 +4,9 @@ import cv2
 import numpy as np
 from scipy.stats import chi2
 
-# Karar eşiği: p değeri (%) bu sayıya eşit ya da büyükse "çiftler eşitlenmiş, gömülü olabilir" deriz
+
 ESIK = 99.0
-PENCERELER = [10, 25, 50, 100]  # görüntünün ilk yüzde kaçına bakılacak
+PENCERELER = [10, 25, 50, 100]
 SURUMLER = [  # (ad, klasör, gömme oranı)
     ("Temiz", "temiz", 0),
     ("%10 gömülü", "gomulu_10", 10),
@@ -56,7 +56,7 @@ for ad, klasor, oran in SURUMLER:
     satir = "{:<14}".format(ad)
     for pencere in PENCERELER:
         liste = sonuclar.get((ad, pencere), [])
-        isaretli = sum(1 for _, p in liste if p >= ESIK)  # nan sayılmaz
+        isaretli = sum(1 for _, p in liste if p >= ESIK)  
         hucre = str(isaretli) + "/" + str(len(liste))
         if oran > 0 and pencere <= oran:
             hucre += "*"
