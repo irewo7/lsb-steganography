@@ -30,8 +30,8 @@ def esitlenme_p(degerler):
 
 
 dosyalar = sorted(f for f in os.listdir("temiz") if f.lower().endswith(".png"))
-sonuclar = {}  # (surum adı, pencere) -> [(dosya, p), ...]
-satirlar = []  # csv için
+sonuclar = {} 
+satirlar = []  
 
 for dosya in dosyalar:
     for ad, klasor, oran in SURUMLER:
