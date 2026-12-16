@@ -8,7 +8,6 @@ PENCERELER = [10, 25, 50, 100]
 
 
 def esitlenme_p(degerler):
-    """Ki-kare çift testi. Yüksek değer: (2k, 2k+1) çiftleri eşitlenmiş görünüyor."""
     sayim = np.bincount(degerler, minlength=256).astype(float)
     cift_a = sayim[0::2]
     cift_b = sayim[1::2]
@@ -22,7 +21,6 @@ def esitlenme_p(degerler):
 
 
 def pencere_skorlari(img):
-    """Her pencere için skor döndürür: {10: 12.3, 25: 99.8, ...}"""
     duz = img.flatten()  
     skorlar = {}
     for p in PENCERELER:
@@ -32,7 +30,6 @@ def pencere_skorlari(img):
 
 
 def isaretli_pencereler(skorlar, esik, en_kucuk_pencere):
-    """Eşiği aşan pencereleri döndürür (sadece en_kucuk_pencere ve büyükleri sayılır)."""
     sonuc = []
     for p, skor in skorlar.items():
         if p >= en_kucuk_pencere and not np.isnan(skor) and skor >= esik:
@@ -41,7 +38,6 @@ def isaretli_pencereler(skorlar, esik, en_kucuk_pencere):
 
 
 def cift_farklari(img, pencere):
-    """Her (2k, 2k+1) çifti için |a-b| / (a+b). Gömülü bölgede sıfıra yaklaşır."""
     duz = img.flatten()
     parca = duz[:int(len(duz) * pencere / 100)]
     sayim = np.bincount(parca, minlength=256).astype(float)
@@ -57,13 +53,10 @@ def cift_farklari(img, pencere):
 
 
 def mesaj_kapasitesi(img):
-    """Görüntünün taşıyabileceği en fazla mesaj boyutu (bayt)."""
     return max((img.size - 32) // 8, 0)
 
 
 def mesaj_gom(img, mesaj):
-    """Mesajı UTF-8 bitlerine çevirip piksel değerlerinin son bitine yazar.
-    İlk 32 bit mesajın bayt uzunluğudur. Orijinal görüntüyü değiştirmez."""
     veri = mesaj.encode("utf-8")
     bitler = np.unpackbits(np.frombuffer(len(veri).to_bytes(4, "big") + veri, dtype=np.uint8))
     duz = img.flatten()
@@ -74,7 +67,6 @@ def mesaj_gom(img, mesaj):
 
 
 def mesaj_cikar(img):
-    """mesaj_gom ile gömülmüş mesajı geri okur. Geçerli mesaj yoksa ValueError verir."""
     bitler = img.flatten() & 1
     if len(bitler) < 32:
         raise ValueError("Görüntüde geçerli bir mesaj bulunamadı")
@@ -89,7 +81,6 @@ def mesaj_cikar(img):
 
 
 def rastgele_gom(img, oran_yuzde, tohum=42):
-    """Görüntünün üstten başlayarak oran_yuzde kadarının son bitlerine rastgele bit yazar."""
     rng = np.random.default_rng(tohum)
     duz = img.flatten()
     n = int(len(duz) * oran_yuzde / 100)
@@ -111,8 +102,6 @@ RESIM_BASLIK_BIT = 72
 
 
 def anahtar_akisi(anahtar, uzunluk):
-    """Anahtardan (metin) belirlenimci sahte rastgele bayt dizisi üretir (XOR karıştırma için).
-    Bloklar halinde üretildiği için kısa akış, uzun akışın başıyla aynıdır."""
     tohum = int.from_bytes(hashlib.sha256(anahtar.encode("utf-8")).digest()[:8], "big")
     rng = np.random.default_rng(tohum)
     parcalar = []
@@ -126,12 +115,10 @@ def anahtar_akisi(anahtar, uzunluk):
 
 
 def resim_kapasitesi_piksel(img, kanal):
-    """Taşıyıcı görüntüye en fazla kaç piksellik gizli resim sığar (kanal: 1 gri, 3 renkli)."""
     return max(((img.size - RESIM_BASLIK_BIT) // 8) // kanal, 0)
 
 
 def resim_hazirla(gizli, kapasite_piksel, kanal):
-    """Gizli resmi gerekirse gri tonlamaya çevirir ve kapasiteye sığacak şekilde küçültür."""
     import cv2
     if kapasite_piksel < 1:
         raise ValueError("Taşıyıcı görüntü gizli resim için çok küçük")
@@ -155,8 +142,6 @@ def resim_hazirla(gizli, kapasite_piksel, kanal):
 
 
 def resim_gom(img, gizli, anahtar=None):
-    """Hazırlanmış gizli resmi (gri HxW ya da renkli HxWx3, uint8) taşıyıcının son bitlerine yazar.
-    anahtar verilirse veri önce XOR ile karıştırılır (bitler dengeli hale gelir)."""
     h, w = gizli.shape[:2]
     kanal = 1 if gizli.ndim == 2 else 3
     yuk = RESIM_IMZA + w.to_bytes(2, "big") + h.to_bytes(2, "big") + bytes([kanal]) + gizli.tobytes()
@@ -172,7 +157,6 @@ def resim_gom(img, gizli, anahtar=None):
 
 
 def resim_cikar(img, anahtar=None):
-    """resim_gom ile gömülmüş resmi geri oluşturur. Geçerli resim yoksa ValueError verir."""
     bitler = img.flatten() & 1
     if len(bitler) < RESIM_BASLIK_BIT:
         raise ValueError("Görüntüde geçerli bir gizli resim bulunamadı")
