@@ -1,42 +1,43 @@
 import hashlib
-
+ 
+import cv2
 import numpy as np
 from scipy.stats import chi2
-
-
+ 
+ 
 PENCERELER = [10, 25, 50, 100]
-
-
+ 
+ 
 def esitlenme_p(degerler):
     sayim = np.bincount(degerler, minlength=256).astype(float)
     cift_a = sayim[0::2]
     cift_b = sayim[1::2]
     beklenen = (cift_a + cift_b) / 2
-    gecerli = beklenen >= 5  
+    gecerli = beklenen >= 5
     serbestlik = int(gecerli.sum()) - 1
     if serbestlik < 1:
         return float("nan")
     istatistik = np.sum((cift_a[gecerli] - beklenen[gecerli]) ** 2 / beklenen[gecerli])
     return float((1 - chi2.cdf(istatistik, serbestlik)) * 100)
-
-
+ 
+ 
 def pencere_skorlari(img):
-    duz = img.flatten()  
+    duz = img.flatten()
     skorlar = {}
     for p in PENCERELER:
         parca = duz[:int(len(duz) * p / 100)]
         skorlar[p] = esitlenme_p(parca)
     return skorlar
-
-
+ 
+ 
 def isaretli_pencereler(skorlar, esik, en_kucuk_pencere):
     sonuc = []
     for p, skor in skorlar.items():
         if p >= en_kucuk_pencere and not np.isnan(skor) and skor >= esik:
             sonuc.append(p)
     return sonuc
-
-
+ 
+ 
 def cift_farklari(img, pencere):
     duz = img.flatten()
     parca = duz[:int(len(duz) * pencere / 100)]
@@ -48,14 +49,14 @@ def cift_farklari(img, pencere):
     oran = np.zeros_like(toplam)
     oran[gecerli] = np.abs(a[gecerli] - b[gecerli]) / toplam[gecerli]
     return oran, gecerli
-
-
-
-
+ 
+ 
+ 
+ 
 def mesaj_kapasitesi(img):
     return max((img.size - 32) // 8, 0)
-
-
+ 
+ 
 def mesaj_gom(img, mesaj):
     veri = mesaj.encode("utf-8")
     bitler = np.unpackbits(np.frombuffer(len(veri).to_bytes(4, "big") + veri, dtype=np.uint8))
@@ -64,8 +65,8 @@ def mesaj_gom(img, mesaj):
         raise ValueError("Mesaj bu görüntü için çok uzun")
     duz[:len(bitler)] = (duz[:len(bitler)] & 0xFE) | bitler
     return duz.reshape(img.shape)
-
-
+ 
+ 
 def mesaj_cikar(img):
     bitler = img.flatten() & 1
     if len(bitler) < 32:
@@ -78,8 +79,8 @@ def mesaj_cikar(img):
         return np.packbits(govde).tobytes().decode("utf-8")
     except UnicodeDecodeError:
         raise ValueError("Görüntüde geçerli bir mesaj bulunamadı")
-
-
+ 
+ 
 def rastgele_gom(img, oran_yuzde, tohum=42):
     rng = np.random.default_rng(tohum)
     duz = img.flatten()
@@ -87,20 +88,20 @@ def rastgele_gom(img, oran_yuzde, tohum=42):
     bitler = rng.integers(0, 2, size=n, dtype=np.uint8)
     duz[:n] = (duz[:n] & 0xFE) | bitler
     return duz.reshape(img.shape)
-
-
+ 
+ 
 def psnr(a, b):
     mse = np.mean((a.astype(float) - b.astype(float)) ** 2)
     if mse == 0:
         return float("inf")
     return float(10 * np.log10(255.0 ** 2 / mse))
-
-
-
+ 
+ 
+ 
 RESIM_IMZA = b"IMG1"
 RESIM_BASLIK_BIT = 72
-
-
+ 
+ 
 def anahtar_akisi(anahtar, uzunluk):
     tohum = int.from_bytes(hashlib.sha256(anahtar.encode("utf-8")).digest()[:8], "big")
     rng = np.random.default_rng(tohum)
@@ -112,12 +113,12 @@ def anahtar_akisi(anahtar, uzunluk):
     if not parcalar:
         return np.zeros(0, dtype=np.uint8)
     return np.concatenate(parcalar)[:uzunluk]
-
-
+ 
+ 
 def resim_kapasitesi_piksel(img, kanal):
     return max(((img.size - RESIM_BASLIK_BIT) // 8) // kanal, 0)
-
-
+ 
+ 
 def resim_hazirla(gizli, kapasite_piksel, kanal):
     import cv2
     if kapasite_piksel < 1:
@@ -139,8 +140,8 @@ def resim_hazirla(gizli, kapasite_piksel, kanal):
     if w > 65535 or h > 65535:
         raise ValueError("Gizli resim çok büyük")
     return np.ascontiguousarray(gizli)
-
-
+ 
+ 
 def resim_gom(img, gizli, anahtar=None):
     h, w = gizli.shape[:2]
     kanal = 1 if gizli.ndim == 2 else 3
@@ -154,8 +155,8 @@ def resim_gom(img, gizli, anahtar=None):
         raise ValueError("Gizli resim bu görüntüye sığmıyor")
     duz[:len(bitler)] = (duz[:len(bitler)] & 0xFE) | bitler
     return duz.reshape(img.shape), len(bitler)
-
-
+ 
+ 
 def resim_cikar(img, anahtar=None):
     bitler = img.flatten() & 1
     if len(bitler) < RESIM_BASLIK_BIT:
@@ -182,3 +183,196 @@ def resim_cikar(img, anahtar=None):
     if kanal == 1:
         return dizi.reshape(h, w).copy()
     return dizi.reshape(h, w, 3).copy()
+ 
+ 
+def analiz_goruntusu(bayt):
+    ham = cv2.imdecode(np.frombuffer(bayt, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+    if ham is None:
+        return None
+    derinlik = ham.dtype.itemsize * 8
+    if derinlik != 8:
+        ham = (ham & 0xFF).astype(np.uint8)
+    alfa = None
+    if ham.ndim == 3 and ham.shape[2] in (2, 4):
+        alfa = ham[:, :, -1]
+        ham = ham[:, :, :-1]
+    if ham.ndim == 3 and ham.shape[2] == 1:
+        ham = ham[:, :, 0]
+    if (ham.ndim == 3 and np.array_equal(ham[:, :, 0], ham[:, :, 1])
+            and np.array_equal(ham[:, :, 1], ham[:, :, 2])):
+        ham = ham[:, :, 0]
+    return ham, alfa, derinlik
+ 
+ 
+def kanallar(img):
+    if img.ndim == 2:
+        return [("Gri", img)]
+    return [(ad, img[:, :, i]) for i, ad in enumerate(["Mavi", "Yeşil", "Kırmızı"])]
+ 
+ 
+def dosya_kontrolu(bayt, alfa=None, bit_derinligi=8):
+    supheli, bilgi = [], []
+    piksel_testi = True
+ 
+    if bayt[:8] == b"\x89PNG\r\n\x1a\n":
+        konum, son = 8, None
+        while konum + 8 <= len(bayt):
+            uzunluk = int.from_bytes(bayt[konum:konum + 4], "big")
+            tur = bayt[konum + 4:konum + 8]
+            veri = bayt[konum + 8:konum + 8 + uzunluk]
+            if tur == b"IHDR" and len(veri) >= 10 and veri[9] == 3:
+                bilgi.append("Paletli PNG: palet indekslerine gizlenen veriyi bu testler göremez.")
+            if tur in (b"tEXt", b"zTXt", b"iTXt"):
+                metin = veri[:120].replace(b"\0", b": ").decode("utf-8", "replace")
+                bilgi.append("PNG metin alanı (elle incele): " + metin)
+            konum += 12 + uzunluk
+            if tur == b"IEND":
+                son = konum
+                break
+        if son is not None and len(bayt) > son:
+            supheli.append("Dosya sonuna eklenmiş " + str(len(bayt) - son) + " bayt var (IEND işaretinden sonra).")
+    elif bayt[:2] == b"BM" and len(bayt) >= 6:
+        boyut = int.from_bytes(bayt[2:6], "little")
+        if 0 < boyut < len(bayt) and bayt[boyut:].strip(b"\0"):
+            supheli.append("Dosya sonuna eklenmiş " + str(len(bayt) - boyut) + " bayt var (BMP başlığındaki boyuttan sonra).")
+    elif bayt[:3] == b"\xff\xd8\xff":
+        piksel_testi = False
+        bilgi.append("Dosyanın içeriği aslında JPEG. Piksel LSB testleri JPEG için geçerli değildir.")
+ 
+    if alfa is not None:
+        if set(np.unique(alfa).tolist()) == {254, 255}:
+            supheli.append("Alfa kanalı yalnızca 254 ve 255 içeriyor: alfa LSB'sine veri yazılmış olabilir.")
+        else:
+            bilgi.append("Alfa (saydamlık) kanalı var; piksel testleri bu kanalı incelemez.")
+    if bit_derinligi != 8:
+        bilgi.append(str(bit_derinligi) + " bit görüntü: alt bayt inceleniyor; bu durumda sonuçlar doğrulanmadı.")
+    return supheli, bilgi, piksel_testi
+ 
+ 
+def ek_ki_kare(img, esik, en_kucuk_pencere):
+    satir = img.ravel()
+    sutun = img.swapaxes(0, 1).ravel()
+    taramalar = [
+        ("tüm kanallar, satır sırası, sondan", satir[::-1]),
+        ("tüm kanallar, sütun sırası, baştan", sutun),
+        ("tüm kanallar, sütun sırası, sondan", sutun[::-1]),
+    ]
+    if img.ndim == 3:
+        taramalar += [(ad + " kanalı, satır sırası, baştan", k.ravel()) for ad, k in kanallar(img)]
+ 
+    bulgular = []
+    for ad, duz in taramalar:
+        for p in PENCERELER:
+            if p < en_kucuk_pencere:
+                continue
+            skor = esitlenme_p(duz[:int(len(duz) * p / 100)])
+            if not np.isnan(skor) and skor >= esik:
+                bulgular.append((ad, p, skor))
+                break
+    return bulgular
+ 
+ 
+def _kok(a, b, c, mutlak_en_kucuk=False):
+    if abs(a) < 1e-12:
+        return -c / b if b else 0.0
+    delta = b * b - 4 * a * c
+    if delta < 0:
+        return -b / (2 * a)
+    kokler = [(-b + delta ** 0.5) / (2 * a), (-b - delta ** 0.5) / (2 * a)]
+    return min(kokler, key=abs) if mutlak_en_kucuk else min(kokler)
+ 
+ 
+def ornek_cifti_analizi(k):
+    u = k[:, :-1].astype(np.int16).ravel()
+    v = k[:, 1:].astype(np.int16).ravel()
+    cift = (v & 1) == 0
+    x = np.sum((cift & (u < v)) | (~cift & (u > v)))
+    y = np.sum((cift & (u > v)) | (~cift & (u < v)))
+    z = np.sum(u == v)
+    w = np.sum(((u >> 1) == (v >> 1)) & (u != v))
+    return float(_kok((w + z) / 2.0, 2.0 * x - u.size, float(y) - x))
+ 
+ 
+def rs_analizi(k):
+    genislik = k.shape[1] // 4 * 4
+    gruplar = k[:, :genislik].astype(np.int16).reshape(-1, 4)
+    maske = np.array([False, True, True, False])
+ 
+    def puruzluluk(g):
+        return np.abs(np.diff(g, axis=1)).sum(axis=1)
+ 
+    def duzenli_eksi_tekil(g, negatif):
+        h = g.copy()
+        secili = g[:, maske]
+        h[:, maske] = ((secili + 1) ^ 1) - 1 if negatif else secili ^ 1
+        once, sonra = puruzluluk(g), puruzluluk(h)
+        return np.mean(sonra > once) - np.mean(sonra < once)
+ 
+    d0 = duzenli_eksi_tekil(gruplar, False)
+    d1 = duzenli_eksi_tekil(gruplar ^ 1, False)
+    m0 = duzenli_eksi_tekil(gruplar, True)
+    m1 = duzenli_eksi_tekil(gruplar ^ 1, True)
+    z = _kok(2 * (d1 + d0), m0 - m1 - d1 - 3 * d0, d0 - m0, mutlak_en_kucuk=True)
+    return 1.0 if abs(z - 0.5) < 1e-12 else float(z / (z - 0.5))
+ 
+ 
+def agirlikli_stego(k):
+    s = k.astype(np.float64)
+    filtre = np.array([[-1, 2, -1], [2, 0, 2], [-1, 2, -1]], dtype=np.float64) / 4
+    ortu_tahmini = cv2.filter2D(s, -1, filtre)
+    komsu = np.array([[1, 1, 1], [1, 0, 1], [1, 1, 1]], dtype=np.float64) / 8
+    ortalama = cv2.filter2D(s, -1, komsu)
+    varyans = cv2.filter2D(s * s, -1, komsu) - ortalama * ortalama
+    agirlik = 1 / (5 + varyans)
+    fark = s - (k ^ 1)
+    ic = (slice(1, -1), slice(1, -1))
+    return float(2 * np.sum((agirlik * fark * (s - ortu_tahmini))[ic]) / np.sum(agirlik[ic]))
+ 
+ 
+YONTEMLER = [("SPA", ornek_cifti_analizi), ("RS", rs_analizi), ("WS", agirlikli_stego)]
+ 
+ 
+def oran_tahminleri(img):
+    sonuc = []
+    for ad, k in kanallar(img):
+        yeterli = min(k.shape) >= 8 and np.unique(k).size >= 8
+        satir = {"kanal": ad}
+        for yontem, fn in YONTEMLER:
+            satir[yontem] = float(np.clip(fn(k), 0, 1)) if yeterli else float("nan")
+        sonuc.append(satir)
+    return sonuc
+ 
+ 
+def en_yuksek_tahminler(tahminler):
+    sonuc = {}
+    for yontem, _ in YONTEMLER:
+        degerler = [t[yontem] for t in tahminler if not np.isnan(t[yontem])]
+        sonuc[yontem] = max(degerler) if degerler else float("nan")
+    return sonuc
+ 
+ 
+def genel_karar(img, esik, en_kucuk_pencere, oran_esigi, dosya_supheli=(), piksel_testi=True):
+    nedenler = list(dosya_supheli)
+    skorlar, tahminler, ek_taramalar = {}, [], []
+    if piksel_testi:
+        skorlar = pencere_skorlari(img)
+        isaretli = isaretli_pencereler(skorlar, esik, en_kucuk_pencere)
+        if isaretli:
+            nedenler.append("Ki-kare (tüm kanallar, baştan): " + ", ".join("ilk %" + str(p) for p in isaretli))
+        ek_taramalar = [ad + ": ilk %" + str(p) for ad, p, _ in ek_ki_kare(img, esik, en_kucuk_pencere)]
+        tahminler = oran_tahminleri(img)
+        en_yuksek = en_yuksek_tahminler(tahminler)
+        asan = [y for y, v in en_yuksek.items() if v > oran_esigi]
+        if len(asan) >= 2:
+            nedenler.append(
+                "Gömme oranı tahmini eşiği aşıyor: "
+                + ", ".join(y + " %" + format(en_yuksek[y] * 100, ".0f") for y in asan)
+            )
+ 
+    hesap_var = any(not np.isnan(s) for p, s in skorlar.items() if p >= en_kucuk_pencere) or any(
+        not np.isnan(t[y]) for t in tahminler for y, _ in YONTEMLER
+    )
+    durum = "supheli" if nedenler else ("kanit_yok" if hesap_var else "hesaplanamadi")
+    return {"durum": durum, "nedenler": nedenler, "skorlar": skorlar, "tahminler": tahminler,
+            "ek_taramalar": ek_taramalar}
+ 
