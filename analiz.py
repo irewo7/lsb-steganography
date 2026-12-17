@@ -376,3 +376,53 @@ def genel_karar(img, esik, en_kucuk_pencere, oran_esigi, dosya_supheli=(), pikse
     return {"durum": durum, "nedenler": nedenler, "skorlar": skorlar, "tahminler": tahminler,
             "ek_taramalar": ek_taramalar}
  
+
+
+def blok_haritasi(img, blok):
+    h, w = img.shape[:2]
+    satir, sutun = h // blok, w // blok
+    if satir < 2 or sutun < 2:
+        return None
+    filtre = np.array([[-1, 2, -1], [2, 0, 2], [-1, 2, -1]], dtype=np.float64) / 4
+    komsu = np.array([[1, 1, 1], [1, 0, 1], [1, 1, 1]], dtype=np.float64) / 8
+    ust, yan = satir * blok, sutun * blok
+    toplam = np.zeros((satir, sutun))
+    kanal_sayisi = 0
+    for _, k in kanallar(img):
+        s = k.astype(np.float64)
+        ortu_tahmini = cv2.filter2D(s, -1, filtre)
+        ortalama = cv2.filter2D(s, -1, komsu)
+        varyans = cv2.filter2D(s * s, -1, komsu) - ortalama * ortalama
+        agirlik = 1 / (5 + varyans)
+        pay = agirlik * (s - (k ^ 1)) * (s - ortu_tahmini)
+        for dizi in (agirlik, pay):
+            dizi[[0, -1], :] = 0
+            dizi[:, [0, -1]] = 0
+        pay_blok = pay[:ust, :yan].reshape(satir, blok, sutun, blok).sum(axis=(1, 3))
+        agirlik_blok = agirlik[:ust, :yan].reshape(satir, blok, sutun, blok).sum(axis=(1, 3))
+        toplam += 2 * pay_blok / agirlik_blok
+        kanal_sayisi += 1
+    return np.clip(toplam / kanal_sayisi, 0, 1)
+
+
+def bolge_gorselleri(goruntu, harita, blok, oran_esigi):
+    h, w = goruntu.shape[:2]
+    satir, sutun = harita.shape
+    gri = np.uint8(np.round(harita * 255))
+
+    def tam_boyut(kucuk):
+        buyuk = cv2.resize(kucuk, (sutun * blok, satir * blok), interpolation=cv2.INTER_NEAREST)
+        return cv2.copyMakeBorder(buyuk, 0, h - satir * blok, 0, w - sutun * blok, cv2.BORDER_REPLICATE)
+
+    renkli = cv2.applyColorMap(tam_boyut(gri), cv2.COLORMAP_JET)
+    bindirme = cv2.addWeighted(goruntu, 0.5, renkli, 0.5, 0)
+
+    otsu, _ = cv2.threshold(gri, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    _, maske = cv2.threshold(gri, max(otsu, oran_esigi * 255), 255, cv2.THRESH_BINARY)
+    maske = cv2.morphologyEx(maske, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    maske_tam = tam_boyut(maske)
+
+    konturlar, _ = cv2.findContours(maske_tam, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    konturlu = goruntu.copy()
+    cv2.drawContours(konturlu, konturlar, -1, (0, 255, 0), max(2, min(h, w) // 200))
+    return bindirme, maske_tam, konturlu, float(np.count_nonzero(maske)) / maske.size
