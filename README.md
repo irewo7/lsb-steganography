@@ -25,6 +25,7 @@ Panelde soldan bir PNG (ya da BMP) yüklenir. Sekmeler:
 | Sekme | İçeriği |
 |---|---|
 | Karar | Birleşik karar (şüpheli / kanıt bulunamadı / hesaplanamadı), ki-kare skor tablosu ve SPA, RS, WS oran tahminleri |
+| Şüpheli bölge | Blok blok WS tahmini, renk haritası, Otsu eşikleme, morfolojik açma ve kontur ile gömmenin yeri |
 | Histogram çiftleri | (2k, 2k+1) çiftlerinin sayı farkları |
 | Bit düzlemi | Seçilen renk kanalının son bit düzlemi |
 | Fark haritası | Orijinal görüntü de yüklenirse değişen pikseller |
@@ -41,6 +42,9 @@ Ki-kare testi gömmenin belirli bir sırada ve dengeli bitlerle yapıldığını
 - **Weighted Stego** (Ker ve Böhme 2008): her pikseli 3x3 filtreyle komşularından tahmin eder.
 - **Dosya kontrolü:** dosya sonuna eklenmiş veri, alfa kanalı, metin alanları, paletli PNG, içeriği JPEG olan dosya.
 - **Okuma:** gri görüntüler tek kanal olarak incelenir (üç kopya olarak sayılırsa ki-kare istatistiği bozulur).
+- **Şüpheli bölge haritası:** görüntü bloklara bölünür ve her blokta WS ile yerel gömme oranı tahmin edilir. Harita renklendirilip
+  görüntünün üzerine bindirilir (`applyColorMap`, `addWeighted`), Otsu eşikleme ve morfolojik açma ile ikili maske çıkarılır,
+  `findContours` ile şüpheli bölge çerçevelenir. Harita yaklaşıktır ve genel kararla birlikte yorumlanmalıdır.
 
 Görüntü şu durumlardan biri varsa **şüpheli** sayılır: ana ki-kare penceresi eşiği aşarsa, SPA/RS/WS
 yöntemlerinden en az ikisi oran eşiğini aşarsa ya da dosya kontrolü şüpheli bir şey bulursa. Başka tarama
@@ -116,7 +120,7 @@ Dosya bazlı ayrıntılar, betik çalıştırıldığında `ki_kare_sonuclar.csv
 | Dosya | Görevi |
 |---|---|
 | `panel.py` | Streamlit arayüzü |
-| `analiz.py` | Ki-kare, SPA, RS, WS analizleri, dosya kontrolü, gömme ve çıkarma fonksiyonları |
+| `analiz.py` | Ki-kare, SPA, RS, WS analizleri, blok haritası ve bölge görselleri, dosya kontrolü, gömme ve çıkarma fonksiyonları |
 | `toplu_gomme.py` | Toplu gömülü görüntü üretimi |
 | `ki_kare_toplu.py` | Toplu ölçüm ve sonuç tablosu (yalnız ki-kare) |
 | `temiz/` | Toplu ölçüm için kendi temiz görüntülerinizi koyacağınız klasör (depoda yok) |
