@@ -43,8 +43,7 @@ with st.sidebar:
     )
     oran_esigi = st.slider(
         "Oran tahmini eşiği (%)", min_value=1, max_value=30, value=5, step=1,
-        help="SPA, RS ve WS yöntemlerinden en az ikisi bu oranın üstünü tahmin ederse görüntü şüpheli sayılır. "
-             "5 bir deneme değeridir; kendi temiz fotoğraflarınla ayarla (genis_olcum.py).",
+        help="SPA, RS ve WS yöntemlerinden en az ikisi bu oranın üstünü tahmin ederse görüntü şüpheli sayılır. ",
     ) / 100
     st.caption("Yalnızca kayıpsız formatlar (PNG, BMP) uygundur. JPEG sıkıştırması son bitleri bozar.")
  
