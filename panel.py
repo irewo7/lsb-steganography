@@ -25,7 +25,6 @@ def png_bayt(goruntu):
     return cv2.imencode(".png", goruntu)[1].tobytes()
 
 
-# ---------------- Sol kenar çubuğu ----------------
 with st.sidebar:
     st.header("Ayarlar")
     yuklenen = st.file_uploader("Görüntü (PNG veya BMP)", type=["png", "bmp"], key="ana")
@@ -56,7 +55,6 @@ yuk, gen = img.shape[:2]
 
 
 def karar_bloku(skorlar):
-    """Karar mesajını ve pencere tablosunu gösterir."""
     isaretli = isaretli_pencereler(skorlar, esik, en_kucuk)
     if isaretli:
         st.error(
@@ -84,7 +82,6 @@ def karar_bloku(skorlar):
     st.table(satirlar)
 
 
-# ---------------- Ana alan ----------------
 sol, sag = st.columns([1, 2])
 
 with sol:
@@ -96,7 +93,6 @@ with sag:
         ["Karar", "Histogram çiftleri", "Bit düzlemi", "Fark haritası", "Gömme"]
     )
 
-    # ----- Sekme 1: Karar -----
     with sekme_karar:
         skorlar = pencere_skorlari(img)
         karar_bloku(skorlar)
@@ -117,7 +113,6 @@ with sag:
             "Test, gömmenin görüntünün üstünden başladığı varsayımıyla çalışır."
         )
 
-    # ----- Sekme 2: Histogram çiftleri -----
     with sekme_hist:
         pencere = st.selectbox(
             "Hangi pencereye bakılsın", PENCERELER, index=len(PENCERELER) - 1,
@@ -140,7 +135,6 @@ with sag:
             "LSB gömme bu farkı sıfıra yaklaştırır. Çok gürültülü fotoğraflarda temiz görüntüde de fark zaten küçük olabilir."
         )
 
-    # ----- Sekme 3: Bit düzlemi -----
     with sekme_bit:
         kanal_adi = st.radio("Renk kanalı", ["Mavi", "Yeşil", "Kırmızı"], horizontal=True)
         kanal_no = {"Mavi": 0, "Yeşil": 1, "Kırmızı": 2}[kanal_adi]
@@ -151,7 +145,6 @@ with sag:
             "Bu, istatistiksel teste neden ihtiyaç duyulduğunu gösterir."
         )
 
-    # ----- Sekme 4: Fark haritası -----
     with sekme_fark:
         st.write("Temiz (orijinal) görüntüyü de yüklersen, hangi piksellerin değiştiğini görebilirsin.")
         temiz_yuk = st.file_uploader("Temiz görüntü (PNG veya BMP)", type=["png", "bmp"], key="temiz")
@@ -170,7 +163,6 @@ with sag:
                 )
                 st.caption("Bu harita orijinal görüntü gerektirir, bu yüzden bir tespit yöntemi değil, gösterim aracıdır.")
 
-    # ----- Sekme 5: Gömme -----
     with sekme_gomme:
         mod = st.radio(
             "Ne yapmak istiyorsun?",
