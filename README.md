@@ -114,6 +114,13 @@ Dosya bazlı ayrıntılar, betik çalıştırıldığında `ki_kare_sonuclar.csv
   34 görüntüde yapılmıştır. Skor, kesin bir olasılık değil, çiftlerin ne kadar eşitlendiğini gösteren bir göstergedir.
 - **Bit düzlemi:** Telefon fotoğraflarının son biti zaten gürültülü olduğundan, temiz ve gömülü görüntüler son bit
   düzlemine bakarak gözle ayırt edilemedi. Bu yüzden istatistiksel teste ihtiyaç duyuldu.
+- **Gürültülü görüntülerde yanlış alarm:** SPA, RS ve WS tahminleri yoğun tane dokusu olan, küçük ya da keskin kenarlı
+  (posterize) görüntülerde dalgalanır. Gömme içermeyen bir illüstrasyonda (d.png, gürültü düzeyi yaklaşık 7) üç yöntem
+  %7, %14 ve %7 tahmin etti ve karar "şüpheli" çıktı. Aynı görüntü dört şeride bölününce tahminler %3 ile %28 arasında
+  rastgele dağıldı, son bit düzlemi ise dengeliydi (1'lerin oranı 0,50). Yumuşatılmış bir görüntüye sentetik gürültü
+  eklenince de gürültü arttıkça temiz örneklerde %12'ye, sonra %45'e kadar tahmin görüldü. Sorun yalnızca gürültüyle
+  sınırlı değil: kütüphane örnek fotoğraflarından biri (flower.jpg) düşük gürültüye rağmen yanlış alarm verdi. Toplam
+  12 temiz görüntünün 2'sinde yanlış alarm görüldü, bu yüzden sonuç kanıt değil ipucu olarak yorumlanmalıdır.
 
 ## Dosyalar
 
