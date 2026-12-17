@@ -1,7 +1,7 @@
 # LSB Steganografi ve Steganaliz Paneli
 
 Dijital Görüntü Çözümleme dersi için hazırlanmış bir proje. Görüntülerin piksel değerlerinin
-en düşük bitine (LSB) veri gizler ve gizli veri olup olmadığını ki-kare (chi-square) testiyle araştırır.
+en düşük bitine (LSB) veri gizler ve gizli veri olup olmadığını ki-kare (chi-square) testi ile SPA, RS ve WS analizleriyle araştırır.
 Her şey Python, OpenCV ve NumPy ile yazılmıştır, arayüz Streamlit ile hazırlanmıştır.
 
 ## Ne yapıyor?
@@ -24,13 +24,33 @@ Panelde soldan bir PNG (ya da BMP) yüklenir. Sekmeler:
 
 | Sekme | İçeriği |
 |---|---|
-| Karar | Pencerelere göre skor tablosu ve "temiz görünüyor / gizli veri olabilir" kararı |
+| Karar | Birleşik karar (şüpheli / kanıt bulunamadı / hesaplanamadı), ki-kare skor tablosu ve SPA, RS, WS oran tahminleri |
 | Histogram çiftleri | (2k, 2k+1) çiftlerinin sayı farkları |
 | Bit düzlemi | Seçilen renk kanalının son bit düzlemi |
 | Fark haritası | Orijinal görüntü de yüklenirse değişen pikseller |
 | Gömme | Mesaj gömme, resim gömme (isteğe bağlı anahtarla karıştırma), doluluk oranıyla gömme, mesajı ve resmi çıkarma |
 
-Karar eşiği ve karara katılacak en küçük pencere kenar çubuğundan ayarlanır.
+Ki-kare eşiği, karara katılacak en küçük pencere ve oran tahmini eşiği kenar çubuğundan ayarlanır.
+
+## Ek analizler ve birleşik karar
+
+Ki-kare testi gömmenin belirli bir sırada ve dengeli bitlerle yapıldığını varsayar. Bu yüzden şunlar eklendi:
+
+- **SPA** (Dumitrescu, Wu, Wang 2003) ve **RS analizi** (Fridrich, Goljan, Du 2001): komşu piksel ilişkilerinden
+  gömme oranını tahmin eder; gömmenin görüntünün neresinde olduğuna bağlı değildir.
+- **Weighted Stego** (Ker ve Böhme 2008): her pikseli 3x3 filtreyle komşularından tahmin eder.
+- **Dosya kontrolü:** dosya sonuna eklenmiş veri, alfa kanalı, metin alanları, paletli PNG, içeriği JPEG olan dosya.
+- **Okuma:** gri görüntüler tek kanal olarak incelenir (üç kopya olarak sayılırsa ki-kare istatistiği bozulur).
+
+Görüntü şu durumlardan biri varsa **şüpheli** sayılır: ana ki-kare penceresi eşiği aşarsa, SPA/RS/WS
+yöntemlerinden en az ikisi oran eşiğini aşarsa ya da dosya kontrolü şüpheli bir şey bulursa. Başka tarama
+sıralarındaki ki-kare sonuçları yalnızca ipucu olarak gösterilir.
+
+%5 oran eşiği bir deneme değeridir; kendi temiz görüntülerinizle ayarlanmalıdır.
+
+**Bilinen sınırlar:** LSB matching, birkaç yüz baytlık mesajlar, şifrelenmemiş düz alanlı resim verisi ve
+JPEG katsayılarına gömme güvenilir biçimde yakalanamaz. Gri ve çok dokulu görüntülerde (çim, çakıl gibi)
+ki-kare temiz görüntüde de eşiği aşabilir.
 
 ## Toplu ölçüm
 
@@ -47,9 +67,7 @@ JPEG gibi kayıplı formatlar son bitleri bozduğu için analizde yalnızca PNG/
 ### Sonuçlar (yazarın kendi 34 fotoğrafı, rastgele bit gömme)
 
 
-Bu ölçüm, gizlilik nedeniyle depoya konmayan 34 kişisel fotoğrafla yapılmıştır. Depodaki `temiz/` klasöründe
-yalnızca 7 örnek görüntü vardır, bu yüzden `ki_kare_toplu.py` bu örneklerle çalıştırılınca sayılar `x/7`
-biçiminde ve farklı çıkar. Kendi PNG görüntülerinizi `temiz/` klasörüne koyarak ölçümü tekrarlayabilirsiniz.
+Bu ölçüm, gizlilik nedeniyle depoya konmayan 34 kişisel fotoğrafla yapılmıştır. Kendi PNG görüntülerinizi `temiz/` klasörüne koyarak ölçümü tekrarlayabilirsiniz.
 
 Hücreler, "gömülü olabilir" denilen görüntü sayısıdır. `*` işaretli hücreler pencerenin gömülü bölgenin içinde
 kaldığı, yani yüksek olması beklenen hücrelerdir. `Temiz` satırı yanlış alarmdır.
@@ -75,7 +93,7 @@ Eşik: 99
 | %50 gömülü | 30/34* | 32/34* | 33/34* | 2/34 |
 | %100 gömülü | 25/34* | 30/34* | 34/34* | 34/34* |
 
-Dosya bazlı ayrıntılar `sonuclar/ki_kare_sonuclar.csv` içindedir.
+Dosya bazlı ayrıntılar, betik çalıştırıldığında `ki_kare_sonuclar.csv` dosyasına yazılır.
 
 ## Bulgular ve sınırlar
 
@@ -88,7 +106,7 @@ Dosya bazlı ayrıntılar `sonuclar/ki_kare_sonuclar.csv` içindedir.
   bir resim olduğu gibi gömülürse bitler dengesiz kalır ve test gömmeyi kaçırabilir (resim çıkarılabiliyor olsa bile).
   Panelde "anahtarla karıştır (XOR)" seçeneği işaretlenince bitler dengelenir ve aynı veri yakalanabilir.
   Bu karıştırma gerçek bir şifreleme değildir, yalnızca bit dengesini göstermek için basit bir benzeridir.
-- **Varsayımlar:** Gömme görüntünün üstünden başlar ve test bunu varsayar. Ölçümler tek bir rastgele tohumla,
+- **Varsayımlar:** Gömme görüntünün üstünden başlar ve ki-kare testi bunu varsayar. Ölçümler tek bir rastgele tohumla,
   34 görüntüde yapılmıştır. Skor, kesin bir olasılık değil, çiftlerin ne kadar eşitlendiğini gösteren bir göstergedir.
 - **Bit düzlemi:** Telefon fotoğraflarının son biti zaten gürültülü olduğundan, temiz ve gömülü görüntüler son bit
   düzlemine bakarak gözle ayırt edilemedi. Bu yüzden istatistiksel teste ihtiyaç duyuldu.
@@ -98,14 +116,16 @@ Dosya bazlı ayrıntılar `sonuclar/ki_kare_sonuclar.csv` içindedir.
 | Dosya | Görevi |
 |---|---|
 | `panel.py` | Streamlit arayüzü |
-| `analiz.py` | Ki-kare testi, pencere skorları, gömme ve çıkarma fonksiyonları |
+| `analiz.py` | Ki-kare, SPA, RS, WS analizleri, dosya kontrolü, gömme ve çıkarma fonksiyonları |
 | `toplu_gomme.py` | Toplu gömülü görüntü üretimi |
-| `ki_kare_toplu.py` | Toplu ölçüm ve sonuç tablosu |
-| `temiz/` | Örnek temiz görüntüler |
-| `sonuclar/` | Ölçüm çıktıları |
+| `ki_kare_toplu.py` | Toplu ölçüm ve sonuç tablosu (yalnız ki-kare) |
+| `temiz/` | Toplu ölçüm için kendi temiz görüntülerinizi koyacağınız klasör (depoda yok) |
 
 ## Kaynaklar ve ilham
 
 - Westfeld ve Pfitzmann, "Attacks on Steganographic Systems" (Information Hiding Workshop, 1999): LSB gömmeye karşı ki-kare saldırısı
+- Dumitrescu, Wu ve Wang, "Detection of LSB steganography via sample pair analysis" (IEEE Transactions on Signal Processing, cilt 51, sayı 7, 2003, s. 1995-2007): SPA yöntemi
+- Fridrich, Goljan ve Du, "Detecting LSB steganography in color and gray-scale images" (IEEE MultiMedia, cilt 8, sayı 4, 2001, s. 22-28): RS analizi
+- Ker ve Böhme, "Revisiting weighted stego-image steganalysis" (Proc. SPIE 6819, Security, Forensics, Steganography, and Watermarking of Multimedia Contents X, 2008): Weighted Stego (WS) yöntemi
 - [kRystalDevv/steganalysis-detector](https://github.com/kRystalDevv/steganalysis-detector): benzer yöntemleri kullanan bir proje, fikir olarak incelendi.
 - [Aperi'Solve](https://www.aperisolve.com/): görüntü steganografi analiz aracı, panel arayüzü için ilham alındı
