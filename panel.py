@@ -10,6 +10,7 @@ from analiz import (
     mesaj_kapasitesi, mesaj_gom, mesaj_cikar, rastgele_gom, psnr,
     resim_kapasitesi_piksel, resim_hazirla, resim_gom, resim_cikar,
     analiz_goruntusu, dosya_kontrolu, genel_karar, YONTEMLER,
+    blok_haritasi, bolge_gorselleri,
 )
  
 st.set_page_config(page_title="LSB Steganaliz Paneli", layout="wide")
@@ -67,6 +68,11 @@ def karar_hesapla(goruntu, esik_degeri, pencere, oran_degeri, supheli, piksel_ge
     return genel_karar(goruntu, esik_degeri, pencere, oran_degeri, supheli, piksel_gecerli)
  
  
+@st.cache_data(show_spinner="Harita hesaplanıyor...")
+def bolge_haritasi(goruntu, blok):
+    return blok_haritasi(goruntu, blok)
+
+
 def yuzde_yazi(deger):
     return "-" if np.isnan(deger) else format(deger * 100, ".1f")
  
@@ -123,8 +129,8 @@ with sol:
     st.image(img, channels="BGR", caption=yuklenen.name + "  |  " + str(gen) + " x " + str(yuk) + " piksel")
  
 with sag:
-    sekme_karar, sekme_hist, sekme_bit, sekme_fark, sekme_gomme = st.tabs(
-        ["Karar", "Histogram çiftleri", "Bit düzlemi", "Fark haritası", "Gömme"]
+    sekme_karar, sekme_bolge, sekme_hist, sekme_bit, sekme_fark, sekme_gomme = st.tabs(
+        ["Karar", "Şüpheli bölge", "Histogram çiftleri", "Bit düzlemi", "Fark haritası", "Gömme"]
     )
  
     with sekme_karar:
@@ -148,6 +154,37 @@ with sag:
             "SPA, RS ve WS konumdan bağımsızdır; ancak LSB matching, çok kısa mesajlar ve şifrelenmemiş düz alanlı resim verisi güvenilir biçimde yakalanamaz."
         )
  
+    with sekme_bolge:
+        if not piksel_testi:
+            st.warning("Piksel testleri bu dosya için geçerli değil, bölge haritası çıkarılamaz.")
+        else:
+            blok = st.selectbox(
+                "Blok boyutu (piksel)", [16, 32, 64], index=1, key="bolge_blok",
+                help="Küçük blok ayrıntılı ama gürültülü, büyük blok kararlı ama kaba bir harita verir.",
+            )
+            harita = bolge_haritasi(ham, blok)
+            if harita is None:
+                st.warning("Görüntü bu blok boyutu için çok küçük.")
+            else:
+                bindirme, maske, konturlu, alan = bolge_gorselleri(img, harita, blok, oran_esigi)
+                if sonuc["durum"] != "supheli":
+                    st.info("Genel karar şüpheli değil; haritada görünen işaretler yanlış alarm olabilir.")
+                b1, b2, b3 = st.columns(3)
+                with b1:
+                    st.image(bindirme, channels="BGR", caption="1. Yerel gömme oranı (mavi: 0, kırmızı: 1)")
+                with b2:
+                    st.image(maske, caption="2. Otsu eşikleme + morfolojik açma", clamp=True)
+                with b3:
+                    st.image(konturlu, channels="BGR", caption="3. Şüpheli bölgenin konturu")
+                st.metric("İşaretlenen alan (yaklaşık)", "%" + format(alan * 100, ".1f"))
+                st.caption(
+                    "Her blokta Weighted Stego (WS) yöntemiyle yerel gömme oranı tahmin edilir. "
+                    "Eşik Otsu yöntemiyle otomatik seçilir ve kenar çubuğundaki oran eşiğinin altına inmez. "
+                    "Morfolojik açma, tek başına kalan blokları temizler. "
+                    "Harita yaklaşıktır: gömmenin sınırındaki blok kısmen dolu olsa da işaretlenebilir ve dokulu temiz görüntülerde "
+                    "bazı bloklar yanlışlıkla işaretlenebilir. Gömme görüntüye seyrek yayıldıysa yerel oran düşük kalır ve harita zayıflar."
+                )
+
     with sekme_hist:
         pencere = st.selectbox(
             "Hangi pencereye bakılsın", PENCERELER, index=len(PENCERELER) - 1,
