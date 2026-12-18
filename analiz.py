@@ -6,6 +6,16 @@ from scipy.stats import chi2
  
  
 PENCERELER = [10, 25, 50, 100]
+
+
+KI_KARE_EN_AZ_DEGER = 50000
+TAHMIN_GURULTU_K = 25.0
+TAHMIN_EN_YUKSEK_ESIK = 0.5
+
+
+def etkin_oran_esigi(img, oran_esigi):
+    piksel = img.shape[0] * img.shape[1]
+    return max(oran_esigi, TAHMIN_GURULTU_K / piksel ** 0.5)
  
  
 def esitlenme_p(degerler):
@@ -26,7 +36,7 @@ def pencere_skorlari(img):
     skorlar = {}
     for p in PENCERELER:
         parca = duz[:int(len(duz) * p / 100)]
-        skorlar[p] = esitlenme_p(parca)
+        skorlar[p] = esitlenme_p(parca) if len(parca) >= KI_KARE_EN_AZ_DEGER else float("nan")
     return skorlar
  
  
@@ -263,7 +273,7 @@ def ek_ki_kare(img, esik, en_kucuk_pencere):
     bulgular = []
     for ad, duz in taramalar:
         for p in PENCERELER:
-            if p < en_kucuk_pencere:
+            if p < en_kucuk_pencere or int(len(duz) * p / 100) < KI_KARE_EN_AZ_DEGER:
                 continue
             skor = esitlenme_p(duz[:int(len(duz) * p / 100)])
             if not np.isnan(skor) and skor >= esik:
@@ -353,7 +363,9 @@ def en_yuksek_tahminler(tahminler):
  
 def genel_karar(img, esik, en_kucuk_pencere, oran_esigi, dosya_supheli=(), piksel_testi=True):
     nedenler = list(dosya_supheli)
-    skorlar, tahminler, ek_taramalar = {}, [], []
+    skorlar, tahminler, ek_taramalar, uyarilar = {}, [], [], []
+    esik_oran = etkin_oran_esigi(img, oran_esigi)
+    guvenilir = esik_oran < TAHMIN_EN_YUKSEK_ESIK
     if piksel_testi:
         skorlar = pencere_skorlari(img)
         isaretli = isaretli_pencereler(skorlar, esik, en_kucuk_pencere)
@@ -362,19 +374,37 @@ def genel_karar(img, esik, en_kucuk_pencere, oran_esigi, dosya_supheli=(), pikse
         ek_taramalar = [ad + ": ilk %" + str(p) for ad, p, _ in ek_ki_kare(img, esik, en_kucuk_pencere)]
         tahminler = oran_tahminleri(img)
         en_yuksek = en_yuksek_tahminler(tahminler)
-        asan = [y for y, v in en_yuksek.items() if v > oran_esigi]
+        az_pencere = [p for p in PENCERELER if p >= en_kucuk_pencere and int(img.size * p / 100) < KI_KARE_EN_AZ_DEGER]
+        if az_pencere:
+            uyarilar.append(
+                "Ki-kare: en az " + str(KI_KARE_EN_AZ_DEGER) + " değer içermeyen pencereler karara katılmadı ("
+                + ", ".join("ilk %" + str(p) for p in az_pencere) + ")."
+            )
+        if not guvenilir:
+            uyarilar.append(
+                "Görüntü çok küçük (" + str(img.shape[1]) + " x " + str(img.shape[0]) + "): SPA, RS ve WS tahminleri "
+                "bu boyutta gürültüden ayırt edilemiyor, karara katılmadı."
+            )
+            asan = []
+        else:
+            if esik_oran > oran_esigi:
+                uyarilar.append(
+                    "Görüntü küçük (" + str(img.shape[1]) + " x " + str(img.shape[0]) + "): tahmin gürültüsü büyük olduğu için "
+                    "oran eşiği %" + format(oran_esigi * 100, ".1f") + " yerine %" + format(esik_oran * 100, ".1f") + " alındı."
+                )
+            asan = [y for y, v in en_yuksek.items() if v > esik_oran]
         if len(asan) >= 2:
             nedenler.append(
                 "Gömme oranı tahmini eşiği aşıyor: "
                 + ", ".join(y + " %" + format(en_yuksek[y] * 100, ".0f") for y in asan)
             )
  
-    hesap_var = any(not np.isnan(s) for p, s in skorlar.items() if p >= en_kucuk_pencere) or any(
+    hesap_var = any(not np.isnan(s) for p, s in skorlar.items() if p >= en_kucuk_pencere) or (guvenilir and any(
         not np.isnan(t[y]) for t in tahminler for y, _ in YONTEMLER
-    )
+    ))
     durum = "supheli" if nedenler else ("kanit_yok" if hesap_var else "hesaplanamadi")
     return {"durum": durum, "nedenler": nedenler, "skorlar": skorlar, "tahminler": tahminler,
-            "ek_taramalar": ek_taramalar}
+            "ek_taramalar": ek_taramalar, "uyarilar": uyarilar, "etkin_oran_esigi": esik_oran}
  
 
 
