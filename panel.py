@@ -6,7 +6,7 @@ import streamlit as st
 import matplotlib.pyplot as plt
  
 from analiz import (
-    PENCERELER, cift_farklari,
+    PENCERELER, KI_KARE_EN_AZ_DEGER, cift_farklari,
     mesaj_kapasitesi, mesaj_gom, mesaj_cikar, rastgele_gom, psnr,
     resim_kapasitesi_piksel, resim_hazirla, resim_gom, resim_cikar,
     analiz_goruntusu, dosya_kontrolu, genel_karar, YONTEMLER,
@@ -44,7 +44,8 @@ with st.sidebar:
     )
     oran_esigi = st.slider(
         "Oran tahmini eşiği (%)", min_value=1, max_value=30, value=5, step=1,
-        help="SPA, RS ve WS yöntemlerinden en az ikisi bu oranın üstünü tahmin ederse görüntü şüpheli sayılır. ",
+        help="SPA, RS ve WS yöntemlerinden en az ikisi bu oranın üstünü tahmin ederse görüntü şüpheli sayılır. "
+             "Küçük görüntülerde tahminler daha gürültülü olduğu için bu eşik otomatik yükseltilir.",
     ) / 100
     st.caption("Yalnızca kayıpsız formatlar (PNG, BMP) uygundur. JPEG sıkıştırması son bitleri bozar.")
  
@@ -87,6 +88,8 @@ def karar_bloku(goruntu, supheli=(), bilgi=(), piksel_gecerli=True):
         st.warning("Hesaplanamadı: görüntü bu testler için uygun değil.")
     for not_metni in bilgi:
         st.text(not_metni)
+    for uyari in sonuc["uyarilar"]:
+        st.warning(uyari)
  
     if not piksel_gecerli:
         return sonuc
@@ -96,7 +99,7 @@ def karar_bloku(goruntu, supheli=(), bilgi=(), piksel_gecerli=True):
     for p in PENCERELER:
         skor = sonuc["skorlar"][p]
         if np.isnan(skor):
-            durum = "hesaplanamadı"
+            durum = "örnek az" if int(goruntu.size * p / 100) < KI_KARE_EN_AZ_DEGER else "hesaplanamadı"
             skor_yazi = "-"
         else:
             skor_yazi = format(skor, ".1f")
@@ -166,7 +169,7 @@ with sag:
             if harita is None:
                 st.warning("Görüntü bu blok boyutu için çok küçük.")
             else:
-                bindirme, maske, konturlu, alan = bolge_gorselleri(img, harita, blok, oran_esigi)
+                bindirme, maske, konturlu, alan = bolge_gorselleri(img, harita, blok, sonuc["etkin_oran_esigi"])
                 if sonuc["durum"] != "supheli":
                     st.info("Genel karar şüpheli değil; haritada görünen işaretler yanlış alarm olabilir.")
                 b1, b2, b3 = st.columns(3)
