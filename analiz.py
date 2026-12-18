@@ -359,6 +359,14 @@ def en_yuksek_tahminler(tahminler):
         degerler = [t[yontem] for t in tahminler if not np.isnan(t[yontem])]
         sonuc[yontem] = max(degerler) if degerler else float("nan")
     return sonuc
+
+
+def ortanca_tahminler(tahminler):
+    sonuc = {}
+    for yontem, _ in YONTEMLER:
+        degerler = [t[yontem] for t in tahminler if not np.isnan(t[yontem])]
+        sonuc[yontem] = float(np.median(degerler)) if degerler else float("nan")
+    return sonuc
  
  
 def genel_karar(img, esik, en_kucuk_pencere, oran_esigi, dosya_supheli=(), piksel_testi=True):
@@ -373,7 +381,7 @@ def genel_karar(img, esik, en_kucuk_pencere, oran_esigi, dosya_supheli=(), pikse
             nedenler.append("Ki-kare (tüm kanallar, baştan): " + ", ".join("ilk %" + str(p) for p in isaretli))
         ek_taramalar = [ad + ": ilk %" + str(p) for ad, p, _ in ek_ki_kare(img, esik, en_kucuk_pencere)]
         tahminler = oran_tahminleri(img)
-        en_yuksek = en_yuksek_tahminler(tahminler)
+        ortanca = ortanca_tahminler(tahminler)
         az_pencere = [p for p in PENCERELER if p >= en_kucuk_pencere and int(img.size * p / 100) < KI_KARE_EN_AZ_DEGER]
         if az_pencere:
             uyarilar.append(
@@ -392,11 +400,11 @@ def genel_karar(img, esik, en_kucuk_pencere, oran_esigi, dosya_supheli=(), pikse
                     "Görüntü küçük (" + str(img.shape[1]) + " x " + str(img.shape[0]) + "): tahmin gürültüsü büyük olduğu için "
                     "oran eşiği %" + format(oran_esigi * 100, ".1f") + " yerine %" + format(esik_oran * 100, ".1f") + " alındı."
                 )
-            asan = [y for y, v in en_yuksek.items() if v > esik_oran]
+            asan = [y for y, v in ortanca.items() if v > esik_oran]
         if len(asan) >= 2:
             nedenler.append(
-                "Gömme oranı tahmini eşiği aşıyor: "
-                + ", ".join(y + " %" + format(en_yuksek[y] * 100, ".0f") for y in asan)
+                "Gömme oranı tahmini eşiği aşıyor (kanal ortancası): "
+                + ", ".join(y + " %" + format(ortanca[y] * 100, ".0f") for y in asan)
             )
  
     hesap_var = any(not np.isnan(s) for p, s in skorlar.items() if p >= en_kucuk_pencere) or (guvenilir and any(
