@@ -9,7 +9,7 @@ Her şey Python, OpenCV ve NumPy ile yazılmıştır, arayüz Streamlit ile haz�
 - **Gömme:** Bir yazıyı, rastgele bitleri ya da başka bir resmi görüntünün son bitlerine yazar.
 - **Çıkarma:** Gömülen yazıyı ya da resmi geri okur.
 - **Tespit:** Piksel değerlerini (2k, 2k+1) çiftlerine ayırıp bu çiftlerin eşitlenip eşitlenmediğine
-  bakan ki-kare testi uygular. Rastgele veri gömmek çiftleri eşitler.
+  bakan ki-kare testi uygular.
 - **Pencere yaklaşımı:** Gömme görüntünün üstünden başladığı için test görüntünün ilk %10, %25, %50 ve %100'üne
   ayrı ayrı uygulanır.
 
@@ -51,6 +51,17 @@ yöntemlerinden en az ikisi oran eşiğini aşarsa ya da dosya kontrolü şüphe
 sıralarındaki ki-kare sonuçları yalnızca ipucu olarak gösterilir.
 
 %5 oran eşiği bir deneme değeridir; kendi temiz görüntülerinizle ayarlanmalıdır.
+
+**Görüntü boyutu:** SPA, RS ve WS tahminlerinin gürültüsü görüntü küçüldükçe yaklaşık 1/√(piksel sayısı) ile büyür;
+ki-kare ise az değer içeren pencerelerde temiz görüntüye de yüksek skor verir. Bu yüzden:
+
+- Oran eşiği `max(ayarlanan eşik, 25 / √piksel sayısı)` olarak otomatik yükseltilir. 512x512'de 25/512 ≈ %4,9 eder; bu
+  varsayılan %5 eşiğinin altında kaldığı için yaklaşık 500x500 ve daha büyük görüntülerde karar değişmez (`TAHMIN_GURULTU_K`).
+- 50 000'den az değer içeren ki-kare pencereleri karara katılmaz (`KI_KARE_EN_AZ_DEGER`).
+- Yaklaşık 50x50 pikselden küçük görüntülerde SPA, RS ve WS karara hiç katılmaz; karar "hesaplanamadı" olur.
+
+Bedeli: eşik yükseldiği için küçük görüntülerde düşük doluluklu gömme artık kaçabilir; yalnızca yeterince dolu gömme
+yakalanır. Düz alanlı görüntülerin küçük parçalarında yanlış alarm yine de görülebilir.
 
 **Bilinen sınırlar:** LSB matching, birkaç yüz baytlık mesajlar, şifrelenmemiş düz alanlı resim verisi ve
 JPEG katsayılarına gömme güvenilir biçimde yakalanamaz. Gri ve çok dokulu görüntülerde (çim, çakıl gibi)
@@ -103,7 +114,7 @@ Dosya bazlı ayrıntılar, betik çalıştırıldığında `ki_kare_sonuclar.csv
 
 - **Eşik dengesi:** Eşiği yükseltmek yanlış alarmı azaltır ama gömülü görüntülerin bir kısmı kaçar.
 - **Küçük pencereler:** Görüntünün küçük bir kısmına bakmak gömmeyi daha erken yakalar ama daha çok yanlış alarm verir.
-  Bazı temiz görüntülerde (örneğin h, m, nn, z) çiftler doğal olarak zaten eşit olduğundan yanlış alarm sürer.
+  Bazı temiz görüntülerde çiftler doğal olarak zaten eşit olduğundan yanlış alarm sürer.
 - **Tüm görüntü penceresi:** Kısmi gömmeleri neredeyse hiç görmez, çünkü gömülü bölge temiz bölgeye karışır.
 - **Kısa mesajlar:** Birkaç kelimelik bir mesaj çok az bit değiştirdiği için bu test tarafından yakalanmaz.
 - **Gizli resim verisi:** Ki-kare testi, gömülen bitlerin 0 ve 1 olarak dengeli dağılmasına dayanır. Düz, tek renkli alanlar içeren
@@ -115,11 +126,11 @@ Dosya bazlı ayrıntılar, betik çalıştırıldığında `ki_kare_sonuclar.csv
 - **Bit düzlemi:** Telefon fotoğraflarının son biti zaten gürültülü olduğundan, temiz ve gömülü görüntüler son bit
   düzlemine bakarak gözle ayırt edilemedi. Bu yüzden istatistiksel teste ihtiyaç duyuldu.
 - **Gürültülü görüntülerde yanlış alarm:** SPA, RS ve WS tahminleri yoğun tane dokusu olan, küçük ya da keskin kenarlı
-  (posterize) görüntülerde dalgalanır. Gömme içermeyen bir illüstrasyonda (d.png, gürültü düzeyi yaklaşık 7) üç yöntem
+  (posterize) görüntülerde dalgalanır. Gömme içermeyen bir illüstrasyonda (gürültü düzeyi yaklaşık 7) üç yöntem
   %7, %14 ve %7 tahmin etti ve karar "şüpheli" çıktı. Aynı görüntü dört şeride bölününce tahminler %3 ile %28 arasında
   rastgele dağıldı, son bit düzlemi ise dengeliydi (1'lerin oranı 0,50). Yumuşatılmış bir görüntüye sentetik gürültü
   eklenince de gürültü arttıkça temiz örneklerde %12'ye, sonra %45'e kadar tahmin görüldü. Sorun yalnızca gürültüyle
-  sınırlı değil: kütüphane örnek fotoğraflarından biri (flower.jpg) düşük gürültüye rağmen yanlış alarm verdi. Toplam
+  sınırlı değil: bir kütüphane örnek fotoğrafı düşük gürültüye rağmen yanlış alarm verdi. Toplam
   12 temiz görüntünün 2'sinde yanlış alarm görüldü, bu yüzden sonuç kanıt değil ipucu olarak yorumlanmalıdır.
 
 ## Dosyalar
