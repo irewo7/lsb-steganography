@@ -471,7 +471,7 @@ def bolge_gorselleri(goruntu, harita, blok, oran_esigi):
 
 
 def kenar_sirasi(img):
-    temiz = img & 0xFE  # son bit yok sayılır: gömmeden önce ve sonra aynı sonuç çıkar
+    temiz = img & 0xFE  
     gri = cv2.cvtColor(temiz, cv2.COLOR_BGR2GRAY) if temiz.ndim == 3 else temiz
     yatay = cv2.Sobel(gri, cv2.CV_32F, 1, 0)
     dikey = cv2.Sobel(gri, cv2.CV_32F, 0, 1)
@@ -508,7 +508,7 @@ YAZI_DESENI = re.compile(
 )
 
 
-EN_KISA_TARAMA = 14  # daha kısa parçalar gürültüden ayırt edilemiyor
+EN_KISA_TARAMA = 14  
 
 
 def anlamli_mi(yazi):
