@@ -25,7 +25,6 @@ def png_bayt(goruntu):
     return cv2.imencode(".png", goruntu)[1].tobytes()
  
  
-# ---------- Görünüm (CSS) ----------
 STIL = """
 <style>
 .block-container {max-width: 1150px; padding-top: 3.5rem;}
@@ -44,7 +43,6 @@ STIL = """
 """
 st.markdown(STIL, unsafe_allow_html=True)
 
-# Her sayfanın araçları: (ad, simge, renk)
 ARACLAR = {
     "gizle": [("Mesaj gömme", ":material/chat:", "yesil"), ("Resim gömme", ":material/image:", "turuncu"),
               ("Doluluk oranıyla gömme", ":material/percent:", "mavi"),
@@ -81,14 +79,12 @@ def dosya_degisti():
 
 islem = st.session_state["islem"]
 
-# ---------- Üst menü ----------
 menu = st.columns([3, 1.3, 1, 1, 1, 1])
 menu[0].markdown('<p class="marka">LSB <span>Steganaliz</span></p>', unsafe_allow_html=True)
 for sutun, (ad, yazi) in zip(menu[1:], MENU):
     sutun.button(yazi, key="menu_" + ad, type="primary" if islem == ad else "tertiary", on_click=git, args=(ad,))
 st.divider()
 
-# ---------- Ana sayfa ----------
 if islem == "ana":
     st.markdown('<h2 class="orta">Ne yapmak istiyorsun?</h2>', unsafe_allow_html=True)
     for sutun, (ad, simge, baslik, aciklama) in zip(st.columns(4), KARTLAR):
@@ -118,7 +114,6 @@ if islem == "ana":
                                      on_click=git, args=(sayfa, ad))
     st.stop()
 
-# ---------- Araç sayfaları ----------
 st.subheader(next(baslik for ad, _, baslik, _ in KARTLAR if ad == islem))
 st.file_uploader("Görüntü (PNG, BMP, JPG veya WEBP)", type=["png", "bmp", "jpg", "jpeg", "webp"], key="ana",
                  on_change=dosya_degisti)
