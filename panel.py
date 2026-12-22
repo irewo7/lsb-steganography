@@ -54,13 +54,7 @@ ARACLAR = {
     "incele": [("Histogram çiftleri", ":material/bar_chart:", "mavi"), ("Bit düzlemi", ":material/grid_on:", "mor"),
                ("Fark haritası", ":material/difference:", "kirmizi")],
 }
-KARTLAR = [
-    ("gizle", ":material/lock:", "Veri gizle", "Görüntünün içine mesaj ya da resim sakla."),
-    ("cikar", ":material/lock_open:", "Veriyi çıkar", "Saklanan mesajı ya da resmi geri oku."),
-    ("kontrol", ":material/biotech:", "Gizli veri var mı?", "LSB izlerini arayan testleri çalıştır."),
-    ("incele", ":material/visibility:", "Görüntüyü incele", "Histogram, bit düzlemi ve fark haritası."),
-]
-MENU = [("ana", "Ana sayfa"), ("gizle", "Gizle"), ("cikar", "Çıkar"), ("kontrol", "Analiz"), ("incele", "İncele")]
+BASLIKLAR = {"gizle": "Veri gizle", "cikar": "Veriyi çıkar", "kontrol": "Gizli veri var mı?", "incele": "Görüntüyü incele"}
 
 if "islem" not in st.session_state:
     st.session_state["islem"] = "ana"
@@ -79,20 +73,12 @@ def dosya_degisti():
 
 islem = st.session_state["islem"]
 
-menu = st.columns([3, 1.3, 1, 1, 1, 1])
+menu = st.columns([5, 1])
 menu[0].markdown('<p class="marka">LSB <span>Steganaliz</span></p>', unsafe_allow_html=True)
-for sutun, (ad, yazi) in zip(menu[1:], MENU):
-    sutun.button(yazi, key="menu_" + ad, type="primary" if islem == ad else "tertiary", on_click=git, args=(ad,))
+menu[1].button("Ana sayfa", key="menu_ana", type="primary" if islem == "ana" else "secondary", on_click=git, args=("ana",))
 st.divider()
 
 if islem == "ana":
-    st.markdown('<h2 class="orta">Ne yapmak istiyorsun?</h2>', unsafe_allow_html=True)
-    for sutun, (ad, simge, baslik, aciklama) in zip(st.columns(4), KARTLAR):
-        with sutun.container(border=True, height=215):
-            st.markdown("## " + simge)
-            st.button("**" + baslik + "**", key="kart_" + ad, type="tertiary", on_click=git, args=(ad,))
-            st.caption(aciklama)
-
     st.markdown('<h2 class="orta">Araç setini seç</h2>', unsafe_allow_html=True)
     st.markdown('<p class="orta">Veri gizlemek için bir set, analiz etmek için bir set</p>', unsafe_allow_html=True)
 
@@ -114,7 +100,7 @@ if islem == "ana":
                                      on_click=git, args=(sayfa, ad))
     st.stop()
 
-st.subheader(next(baslik for ad, _, baslik, _ in KARTLAR if ad == islem))
+st.subheader(BASLIKLAR[islem])
 st.file_uploader("Görüntü (PNG, BMP, JPG veya WEBP)", type=["png", "bmp", "jpg", "jpeg", "webp"], key="ana",
                  on_change=dosya_degisti)
 
