@@ -1,4 +1,5 @@
 import hashlib
+import re
  
 import cv2
 import numpy as np
@@ -245,6 +246,9 @@ def dosya_kontrolu(bayt, alfa=None, bit_derinligi=8):
         boyut = int.from_bytes(bayt[2:6], "little")
         if 0 < boyut < len(bayt) and bayt[boyut:].strip(b"\0"):
             supheli.append("Dosya sonuna eklenmiş " + str(len(bayt) - boyut) + " bayt var (BMP başlığındaki boyuttan sonra).")
+    elif bayt[:4] == b"RIFF" and bayt[8:12] == b"WEBP" and b"VP8L" not in bayt:
+        piksel_testi = False
+        bilgi.append("Kayıplı WEBP dosyası. Piksel LSB testleri kayıplı sıkıştırmada geçerli değildir.")
     elif bayt[:3] == b"\xff\xd8\xff":
         piksel_testi = False
         bilgi.append("Dosyanın içeriği aslında JPEG. Piksel LSB testleri JPEG için geçerli değildir.")
@@ -464,3 +468,86 @@ def bolge_gorselleri(goruntu, harita, blok, oran_esigi):
     konturlu = goruntu.copy()
     cv2.drawContours(konturlu, konturlar, -1, (0, 255, 0), max(2, min(h, w) // 200))
     return bindirme, maske_tam, konturlu, float(np.count_nonzero(maske)) / maske.size
+
+
+# ---------- Kenar tabanlı gömme ----------
+def kenar_sirasi(img):
+    """Piksel değerlerini en güçlü kenardan en düz alana doğru sıralar."""
+    temiz = img & 0xFE  # son bit yok sayılır: gömmeden önce ve sonra aynı sonuç çıkar
+    gri = cv2.cvtColor(temiz, cv2.COLOR_BGR2GRAY) if temiz.ndim == 3 else temiz
+    yatay = cv2.Sobel(gri, cv2.CV_32F, 1, 0)
+    dikey = cv2.Sobel(gri, cv2.CV_32F, 0, 1)
+    guc = np.abs(yatay) + np.abs(dikey)
+    if img.ndim == 3:
+        guc = np.repeat(guc[:, :, None], 3, axis=2)  # her pikselde 3 renk değeri var
+    return np.argsort(-guc.ravel(), kind="stable")
+
+
+def kenar_gom(img, mesaj):
+    veri = mesaj.encode("utf-8")
+    bitler = np.unpackbits(np.frombuffer(len(veri).to_bytes(4, "big") + veri, dtype=np.uint8))
+    duz = img.flatten()
+    if len(bitler) > len(duz):
+        raise ValueError("Mesaj bu görüntü için çok uzun")
+    yerler = kenar_sirasi(img)[:len(bitler)]
+    duz[yerler] = (duz[yerler] & 0xFE) | bitler
+    return duz.reshape(img.shape)
+
+
+def kenar_cikar(img):
+    bitler = img.flatten()[kenar_sirasi(img)] & 1
+    uzunluk = int.from_bytes(np.packbits(bitler[:32]).tobytes(), "big")
+    if uzunluk == 0 or uzunluk * 8 > len(bitler) - 32:
+        raise ValueError("Görüntüde geçerli bir mesaj bulunamadı")
+    try:
+        return np.packbits(bitler[32:32 + uzunluk * 8]).tobytes().decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("Görüntüde geçerli bir mesaj bulunamadı")
+
+
+# ---------- Dışarıdan gelen görseli tarama ----------
+# Yazı sayılan baytlar: ASCII harf/rakam/işaretler ve UTF-8 Türkçe harfler
+YAZI_DESENI = re.compile(
+    rb"(?:[\x20-\x7e]|\xc3[\x87\x96\x9c\xa7\xb6\xbc]|\xc4[\x9e\x9f\xb0\xb1]|\xc5[\x9e\x9f]){8,}"
+)
+
+
+EN_KISA_TARAMA = 14  # daha kısa parçalar gürültüden ayırt edilemiyor
+
+
+def anlamli_mi(yazi):
+    """Rastgele bitlerden çıkan anlamsız parçaları eler."""
+    harf = sum(c.isalnum() or c == " " for c in yazi)
+    if len(yazi) < 9 or harf / len(yazi) < 0.85 or len(set(yazi)) < 4:
+        return False
+    # Gerçek yazıda karakter türü (harf, rakam, işaret) seyrek değişir, gürültüde sürekli değişir
+    turler = ["k" if c.islower() else "b" if c.isupper() else "r" if c.isdigit() else "d" for c in yazi]
+    degisim = sum(x != y and not (x == "b" and y == "k") and "d" not in (x, y) for x, y in zip(turler, turler[1:]))
+    harfler = [c for c in yazi.lower() if c.isalpha()]
+    sesli = sum(c in "aeıioöuü" for c in harfler)
+    return degisim / (len(yazi) - 1) <= 0.25 and sesli >= 0.25 * len(harfler)
+
+
+def lsb_tara(img, en_fazla_bayt=65536):
+    """Son bitleri yaygın sıralarla okur ve okunabilir yazıları döndürür."""
+    if img.ndim == 2:
+        duzenler = [("Gri", img[:, :, None])]
+    else:
+        mavi, yesil, kirmizi = img[:, :, 0:1], img[:, :, 1:2], img[:, :, 2:3]
+        duzenler = [("RGB", img[:, :, ::-1]), ("BGR", img), ("Kırmızı", kirmizi),
+                    ("Yeşil", yesil), ("Mavi", mavi)]
+    bulunan = {}
+    for kanal_adi, dizi in duzenler:
+        for yon, sirali in (("satır", dizi), ("sütun", dizi.swapaxes(0, 1))):
+            tum_bitler = sirali.reshape(-1)[:en_fazla_bayt * 8 + 7] & 1
+            for bit_adi, bit_sirasi in (("MSB önce", "big"), ("LSB önce", "little")):
+                # Mesajın önünde başlık varsa harfler 8'in katında başlamayabilir: 8 kaymayı da dene
+                for kayma in range(8):
+                    veri = np.packbits(tum_bitler[kayma:], bitorder=bit_sirasi).tobytes()
+                    for eslesme in YAZI_DESENI.finditer(veri):
+                        yazi = eslesme.group().decode("utf-8")
+                        if len(yazi) >= EN_KISA_TARAMA and anlamli_mi(yazi) and yazi not in bulunan:
+                            bulunan[yazi] = {"Okuma sırası": kanal_adi + ", " + yon + ", " + bit_adi,
+                                             "Başlangıç baytı": eslesme.start(), "Yazı": yazi[:300]}
+    # Gerçek mesajlar genelde dosyanın başındadır: önce baştakiler, sonra uzun olanlar
+    return sorted(bulunan.values(), key=lambda s: (s["Başlangıç baytı"] > 64, -len(s["Yazı"])))[:15]

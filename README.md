@@ -6,33 +6,59 @@ Her şey Python, OpenCV ve NumPy ile yazılmıştır, arayüz Streamlit ile haz�
 
 ## Ne yapıyor?
 
-- **Gömme:** Bir yazıyı, rastgele bitleri ya da başka bir resmi görüntünün son bitlerine yazar.
-- **Çıkarma:** Gömülen yazıyı ya da resmi geri okur.
-- **Tespit:** Piksel değerlerini (2k, 2k+1) çiftlerine ayırıp bu çiftlerin eşitlenip eşitlenmediğine
-  bakan ki-kare testi uygular.
-- **Pencere yaklaşımı:** Gömme görüntünün üstünden başladığı için test görüntünün ilk %10, %25, %50 ve %100'üne
-  ayrı ayrı uygulanır.
+- **Gömme:** Bir yazıyı, rastgele bitleri ya da başka bir resmi görüntünün son bitlerine yazar. Yazı, sıralı olarak ya da kenar piksellerine gömülebilir.
+- **Çıkarma:** Panelin gömdüğü yazıyı ya da resmi geri okur.
+- **Dış görsel tarama:** Başka bir araçla parolasız gizlenmiş düz yazıları yaygın okuma sıralarıyla arar.
+- **Tespit:** Ki-kare testi ile SPA, RS ve WS analizleriyle gömme izi arar.
+- **Pencere yaklaşımı:** Ki-kare testi görüntünün ilk %10, %25, %50 ve %100'üne ayrı ayrı uygulanır.
 
 ## Kurulum ve çalıştırma
 
 ```
 pip install -r requirements.txt
+pip install -U streamlit
 python -m streamlit run panel.py
 ```
 
-Panelde soldan bir PNG (ya da BMP) yüklenir. Sekmeler:
+Arayüz güncel bir Streamlit sürümü ister (1.69 ile denendi).
 
-| Sekme | İçeriği |
-|---|---|
-| Karar | Birleşik karar (şüpheli / kanıt bulunamadı / hesaplanamadı), ki-kare skor tablosu ve SPA, RS, WS oran tahminleri |
-| Şüpheli bölge | Blok blok WS tahmini, renk haritası, Otsu eşikleme, morfolojik açma ve kontur ile gömmenin yeri |
-| Histogram çiftleri | (2k, 2k+1) çiftlerinin sayı farkları |
-| Bit düzlemi | Seçilen renk kanalının son bit düzlemi |
-| Fark haritası | Orijinal görüntü de yüklenirse değişen pikseller |
-| Gömme | Mesaj gömme, resim gömme (isteğe bağlı anahtarla karıştırma), doluluk oranıyla gömme, mesajı ve resmi çıkarma |
+Ana sayfadan ya da üst menüden bir bölüm seçilir, sonra görüntü yüklenir. PNG, BMP, JPG ve WEBP kabul edilir.
+JPG ve kayıplı WEBP dosyalarının içine veri gömülebilir (çıktı PNG olur), ancak dosyanın kendisi üzerinde LSB testi yapılmaz.
 
-Ki-kare eşiği, karara katılacak en küçük pencere ve oran tahmini eşiği kenar çubuğundan ayarlanır.
+| Bölüm | Araç | İçeriği |
+|---|---|---|
+| Gizle | Mesaj gömme | Mesajı baştan sırayla son bitlere yazar |
+| Gizle | Resim gömme | Başka bir resmi gizler (isteğe bağlı anahtarla karıştırma) |
+| Gizle | Doluluk oranıyla gömme | Seçilen oranda rastgele bit yazar, analiz denemeleri içindir |
+| Gizle | Kenar tabanlı gömme | Mesajı en güçlü kenar piksellerinden başlayarak yazar |
+| Çıkar | Mesajı çıkar, Resmi çıkar, Kenar mesajını çıkar | Panelin kendi gömdüğü veriyi okur |
+| Çıkar | Dış görseli tara | Başka araçlarla gizlenmiş düz yazıları arar |
+| Analiz | Karar | Birleşik karar, ki-kare skor tablosu ve SPA, RS, WS oran tahminleri |
+| Analiz | Şüpheli bölge | Blok blok WS tahmini, Otsu eşikleme, morfolojik açma ve kontur |
+| İncele | Histogram çiftleri | (2k, 2k+1) çiftlerinin sayı farkları |
+| İncele | Bit düzlemi | Seçilen renk kanalının son bit düzlemi |
+| İncele | Fark haritası | Orijinal görüntü de yüklenirse değişen pikseller |
+
+Ki-kare eşiği, karara katılacak en küçük pencere ve oran tahmini eşiği araç sayfalarındaki **Ayarlar** bölümünden değiştirilir.
 Varsayılanlar: ki-kare eşiği 99, en küçük pencere ilk %25, oran tahmini eşiği %5.
+
+## Kenar tabanlı gömme
+
+1. Her pikselin son biti sıfır sayılır ve Sobel filtresiyle kenar gücü hesaplanır.
+2. Piksel değerleri en güçlü kenardan en düz alana doğru sıralanır.
+3. Önce 32 bitlik mesaj uzunluğu, ardından mesaj bu sırayla son bitlere yazılır.
+
+Gömme yalnızca son biti değiştirdiği için okuyan taraf aynı kenar sırasını yeniden üretir.
+Az miktarda veri gömüldüğünde testler bu yöntemi çoğu zaman fark edemez.
+
+## Dış görsel tarama
+
+Son bitler şu birleşimlerle okunur: RGB, BGR ve tek renk kanalı; satır ve sütun sırası; MSB ve LSB önce;
+8 farklı bit kayması (mesajın önünde başlık varsa harfler 8'in katında başlamayabilir).
+Her sırada yaklaşık ilk 64 KB incelenir. En az 14 karakterlik, düz yazıya benzeyen parçalar listelenir.
+
+Parolayla şifrelenmiş, dağıtılmış, sıkıştırılmış ya da JPEG katsayılarına gömülmüş veriler okunamaz.
+Temiz görüntülerde de ara sıra anlamsız parçalar çıkabilir.
 
 ## Ek analizler ve birleşik karar
 
@@ -41,7 +67,8 @@ Ki-kare testi gömmenin belirli bir sırada ve dengeli bitlerle yapıldığını
 - **SPA** (Dumitrescu, Wu, Wang 2003) ve **RS analizi** (Fridrich, Goljan, Du 2001): komşu piksel ilişkilerinden
   gömme oranını tahmin eder; gömmenin görüntünün neresinde olduğuna bağlı değildir.
 - **Weighted Stego** (Ker ve Böhme 2008): her pikseli 3x3 filtreyle komşularından tahmin eder.
-- **Dosya kontrolü:** dosya sonuna eklenmiş veri, alfa kanalı, metin alanları, paletli PNG, içeriği JPEG olan dosya.
+- **Dosya kontrolü:** dosya sonuna eklenmiş veri, alfa kanalı, metin alanları, paletli PNG, içeriği JPEG olan dosya, kayıplı WEBP.
+  Dosya sonuna eklenmiş veri yalnızca PNG ve BMP'de kontrol edilir.
 - **Okuma:** gri görüntüler tek kanal olarak incelenir (üç kopya olarak sayılırsa ki-kare istatistiği bozulur).
 - **Şüpheli bölge haritası:** görüntü bloklara bölünür ve her blokta WS ile yerel gömme oranı tahmin edilir. Harita renklendirilip
   görüntünün üzerine bindirilir (`applyColorMap`, `addWeighted`), Otsu eşikleme ve morfolojik açma ile ikili maske çıkarılır,
@@ -197,7 +224,8 @@ Dosya bazlı ayrıntılar, betik çalıştırıldığında `ki_kare_sonuclar.csv
 | Dosya | Görevi |
 |---|---|
 | `panel.py` | Streamlit arayüzü |
-| `analiz.py` | Ki-kare, SPA, RS, WS analizleri, blok haritası ve bölge görselleri, dosya kontrolü, gömme ve çıkarma fonksiyonları |
+| `.streamlit/config.toml` | Arayüzün koyu tema renkleri |
+| `analiz.py` | Ki-kare, SPA, RS, WS analizleri, blok haritası ve bölge görselleri, dosya kontrolü, gömme ve çıkarma fonksiyonları, kenar tabanlı gömme, dış görsel tarama |
 | `toplu_gomme.py` | Toplu gömülü görüntü üretimi |
 | `ki_kare_toplu.py` | Toplu ölçüm: ki-kare tablosu, SPA/RS/WS kural karşılaştırması ve eşik taraması |
 | `temiz/` | Toplu ölçüm için kendi temiz görüntülerinizi koyacağınız klasör (depoda yok) |
@@ -210,3 +238,4 @@ Dosya bazlı ayrıntılar, betik çalıştırıldığında `ki_kare_sonuclar.csv
 - Ker ve Böhme, "Revisiting weighted stego-image steganalysis" (Proc. SPIE 6819, Security, Forensics, Steganography, and Watermarking of Multimedia Contents X, 2008): Weighted Stego (WS) yöntemi
 - [kRystalDevv/steganalysis-detector](https://github.com/kRystalDevv/steganalysis-detector): benzer yöntemleri kullanan bir proje, fikir olarak incelendi.
 - [Aperi'Solve](https://www.aperisolve.com/): görüntü steganografi analiz aracı, panel arayüzü için ilham alındı
+- [Stego Toolkit](https://stegotoolkit.com/): ana sayfa düzeni için ilham alındı.
