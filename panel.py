@@ -281,7 +281,7 @@ with sag:
                     st.metric("İşaretlenen alan (yaklaşık)", "%" + format(alan * 100, ".1f"))
                     st.caption(
                         "Her blokta Weighted Stego (WS) yöntemiyle yerel gömme oranı tahmin edilir. "
-                        "Eşik Otsu yöntemiyle otomatik seçilir ve kenar çubuğundaki oran eşiğinin altına inmez. "
+                        "Eşik Otsu yöntemiyle otomatik seçilir ve Ayarlar bölümündeki oran eşiğinin altına inmez. "
                         "Morfolojik açma, tek başına kalan blokları temizler. "
                         "Harita yaklaşıktır: gömmenin sınırındaki blok kısmen dolu olsa da işaretlenebilir ve dokulu temiz görüntülerde "
                         "bazı bloklar yanlışlıkla işaretlenebilir. Gömme görüntüye seyrek yayıldıysa yerel oran düşük kalır ve harita zayıflar."
@@ -370,7 +370,7 @@ with sag:
                     mime="image/png",
                 )
  
-                st.markdown("**Bu gömülü görüntünün analizi** (kenar çubuğundaki eşik ve pencere ayarlarıyla)")
+                st.markdown("**Bu gömülü görüntünün analizi** (Ayarlar bölümündeki eşik ve pencere değerleriyle)")
                 karar_bloku(gomulu)
  
             if mod == "Kenar tabanlı gömme":
@@ -503,7 +503,7 @@ with sag:
                 gomulu_sonuc_goster(gomulu, "gomulu_" + str(oran) + "_" + dosya_govdesi + ".png")
  
             elif mod == "Mesajı çıkar":
-                st.write("Kenar çubuğundan yüklenen görüntüdeki gizli mesaj aranır.")
+                st.write("Yüklenen görüntüdeki gizli mesaj aranır.")
                 try:
                     bulunan = mesaj_cikar(img)
                 except ValueError as hata:
@@ -513,7 +513,7 @@ with sag:
                     st.code(bulunan, language=None)
  
             else:
-                st.write("Kenar çubuğundan yüklenen görüntüdeki gizli resim aranır.")
+                st.write("Yüklenen görüntüdeki gizli resim aranır.")
                 cikar_anahtar = st.text_input(
                     "Anahtar (gömerken karıştırma kullandıysan gir, yoksa boş bırak)", value="", key="cikar_anahtar"
                 ) or None
