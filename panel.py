@@ -10,7 +10,7 @@ from analiz import (
     mesaj_kapasitesi, mesaj_gom, mesaj_cikar, rastgele_gom, psnr,
     resim_kapasitesi_piksel, resim_hazirla, resim_gom, resim_cikar,
     analiz_goruntusu, dosya_kontrolu, genel_karar, YONTEMLER,
-    blok_haritasi, bolge_gorselleri, kenar_gom, kenar_cikar, lsb_tara,
+    blok_haritasi, bolge_gorselleri, kenar_gom, kenar_cikar, lsb_tara, gizli_yazi,
 )
  
 st.set_page_config(page_title="LSB Steganaliz Paneli", layout="wide")
@@ -48,8 +48,7 @@ ARACLAR = {
               ("Doluluk oranıyla gömme", ":material/percent:", "mavi"),
               ("Kenar tabanlı gömme", ":material/border_outer:", "mor")],
     "cikar": [("Mesajı çıkar", ":material/mark_email_read:", "mor"), ("Resmi çıkar", ":material/photo_library:", "kirmizi"),
-              ("Kenar mesajını çıkar", ":material/border_clear:", "yesil"),
-              ("Dış görseli tara", ":material/search:", "turuncu")],
+              ("Kenar mesajını çıkar", ":material/border_clear:", "yesil")],
     "kontrol": [("Karar", ":material/fact_check:", "yesil"), ("Şüpheli bölge", ":material/crop_free:", "turuncu")],
     "incele": [("Histogram çiftleri", ":material/bar_chart:", "mavi"), ("Bit düzlemi", ":material/grid_on:", "mor"),
                ("Fark haritası", ":material/difference:", "kirmizi")],
@@ -173,6 +172,8 @@ def karar_bloku(goruntu, supheli=(), bilgi=(), piksel_gecerli=True):
         st.success("Bu testlerle kanıt bulunamadı. Bu, görüntünün temiz olduğunu garanti etmez.")
     else:
         st.warning("Hesaplanamadı: görüntü bu testler için uygun değil.")
+    if sonuc["mesaj"]:
+        st.code(sonuc["mesaj"], language=None)
     for not_metni in bilgi:
         st.text(not_metni)
     for uyari in sonuc["uyarilar"]:
@@ -238,7 +239,7 @@ with sag:
             st.caption(
                 "Skorlar ve oran tahminleri kesin olasılık değildir; temiz görüntülerde de yanlış alarm olabilir. "
                 "Ki-kare tarama sırasına ve gömülen bitlerin dengeli olmasına bağlıdır. "
-                "SPA, RS ve WS konumdan bağımsızdır; ancak LSB matching, çok kısa mesajlar ve şifrelenmemiş düz alanlı resim verisi güvenilir biçimde yakalanamaz."
+                "SPA, RS ve WS konumdan bağımsızdır; ancak LSB matching, çok kısa mesajlar ve şifrelenmemiş düz alanlı resim verisi bu testlerle güvenilir biçimde yakalanamaz. Kısa mesaj, yalnızca okunabilirse ayrıca bulunur."
             )
 
         else:
@@ -373,20 +374,6 @@ with sag:
                         st.image((degisen * 255).astype(np.uint8), caption="Değişen pikseller (beyaz): kenarlarda toplanır")
                         gomulu_sonuc_goster(gomulu, "kenar_" + dosya_govdesi + ".png")
 
-            elif mod == "Dış görseli tara":
-                st.write("Başka bir araçla gizlenmiş, parolasız yazıları yaygın okuma sıralarıyla arar.")
-                if not piksel_testi:
-                    st.warning("Kayıplı (JPG/WEBP) dosyada LSB taraması yapılamaz.")
-                else:
-                    for uyari in dosya_supheli:
-                        st.error(uyari)
-                    sonuclar = lsb_tara(img)
-                    if sonuclar:
-                        st.success("Okunabilir yazı bulundu. Anlamlı olup olmadığını sen değerlendir.")
-                        st.table(sonuclar[:5])
-                        st.code(sonuclar[0]["Yazı"], language=None)
-                    else:
-                        st.info("Okunabilir yazı bulunamadı. Mesaj 14 karakterden kısa, şifreli, dağıtık ya da farklı bir düzende olabilir.")
             elif mod == "Kenar mesajını çıkar":
                 try:
                     bulunan = kenar_cikar(img)
@@ -489,15 +476,22 @@ with sag:
                 gomulu_sonuc_goster(gomulu, "gomulu_" + str(oran) + "_" + dosya_govdesi + ".png")
  
             elif mod == "Mesajı çıkar":
-                st.write("Yüklenen görüntüdeki gizli mesaj aranır.")
-                try:
-                    bulunan = mesaj_cikar(img)
-                except ValueError as hata:
-                    st.warning(str(hata) + ". Bu görüntüye 'Mesaj gömme' ile yazılmış bir mesaj olmayabilir.")
+                st.write("Yüklenen görüntüdeki gizli mesaj aranır. Başka araçlarla parolasız gizlenen düz yazılar da denenir.")
+                if not piksel_testi:
+                    st.warning("Kayıplı (JPG/WEBP) dosyada gizli mesaj okunamaz.")
                 else:
-                    st.success("Gizli mesaj bulundu:")
-                    st.code(bulunan, language=None)
- 
+                    bulunan = gizli_yazi(img)
+                    if bulunan:
+                        st.success("Gizli mesaj bulundu:")
+                        st.code(bulunan, language=None)
+                    else:
+                        diger = lsb_tara(img)
+                        if diger:
+                            st.info("Kesin bir mesaj yok. Resmin ilerisinde okunabilir parçalar var; anlamsız olabilirler.")
+                            st.table(diger[:5])
+                        else:
+                            st.warning("Okunabilir mesaj bulunamadı. Mesaj çok kısa, şifreli, dağıtık ya da farklı bir düzende olabilir.")
+
             else:
                 st.write("Yüklenen görüntüdeki gizli resim aranır.")
                 cikar_anahtar = st.text_input(

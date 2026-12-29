@@ -375,10 +375,14 @@ def ortanca_tahminler(tahminler):
  
 def genel_karar(img, esik, en_kucuk_pencere, oran_esigi, dosya_supheli=(), piksel_testi=True):
     nedenler = list(dosya_supheli)
+    mesaj = None
     skorlar, tahminler, ek_taramalar, uyarilar = {}, [], [], []
     esik_oran = etkin_oran_esigi(img, oran_esigi)
     guvenilir = esik_oran < TAHMIN_EN_YUKSEK_ESIK
     if piksel_testi:
+        mesaj = gizli_yazi(img)
+        if mesaj:
+            nedenler.append("Okunabilir gizli yazı bulundu (aşağıda gösteriliyor).")
         skorlar = pencere_skorlari(img)
         isaretli = isaretli_pencereler(skorlar, esik, en_kucuk_pencere)
         if isaretli:
@@ -416,7 +420,7 @@ def genel_karar(img, esik, en_kucuk_pencere, oran_esigi, dosya_supheli=(), pikse
     ))
     durum = "supheli" if nedenler else ("kanit_yok" if hesap_var else "hesaplanamadi")
     return {"durum": durum, "nedenler": nedenler, "skorlar": skorlar, "tahminler": tahminler,
-            "ek_taramalar": ek_taramalar, "uyarilar": uyarilar, "etkin_oran_esigi": esik_oran}
+            "ek_taramalar": ek_taramalar, "uyarilar": uyarilar, "etkin_oran_esigi": esik_oran, "mesaj": mesaj}
  
 
 
@@ -477,7 +481,7 @@ def kenar_sirasi(img):
     dikey = cv2.Sobel(gri, cv2.CV_32F, 0, 1)
     guc = np.abs(yatay) + np.abs(dikey)
     if img.ndim == 3:
-        guc = np.repeat(guc[:, :, None], 3, axis=2)  # her pikselde 3 renk değeri var
+        guc = np.repeat(guc[:, :, None], 3, axis=2)
     return np.argsort(-guc.ravel(), kind="stable")
 
 
@@ -542,3 +546,18 @@ def lsb_tara(img, en_fazla_bayt=65536):
                             bulunan[yazi] = {"Okuma sırası": kanal_adi + ", " + yon + ", " + bit_adi,
                                              "Başlangıç baytı": eslesme.start(), "Yazı": yazi[:300]}
     return sorted(bulunan.values(), key=lambda s: (s["Başlangıç baytı"] > 64, -len(s["Yazı"])))[:15]
+
+
+def gizli_yazi(img):
+    for oku in (mesaj_cikar, kenar_cikar):
+        try:
+            yazi = oku(img)
+        except ValueError:
+            continue
+        if yazi.strip() and yazi.isprintable():
+            return yazi
+    for bulunan in lsb_tara(img):
+        if bulunan["Başlangıç baytı"] <= 64:
+            return bulunan["Yazı"]
+    return None
+

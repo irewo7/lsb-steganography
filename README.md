@@ -8,7 +8,7 @@ Her şey Python, OpenCV ve NumPy ile yazılmıştır, arayüz Streamlit ile haz�
 
 - **Gömme:** Bir yazıyı, rastgele bitleri ya da başka bir resmi görüntünün son bitlerine yazar. Yazı, sıralı olarak ya da kenar piksellerine gömülebilir.
 - **Çıkarma:** Panelin gömdüğü yazıyı ya da resmi geri okur.
-- **Dış görsel tarama:** Başka bir araçla parolasız gizlenmiş düz yazıları yaygın okuma sıralarıyla arar.
+- **Dış yazı okuma:** Başka bir araçla parolasız gizlenmiş düz yazıları yaygın okuma sıralarıyla arar.
 - **Tespit:** Ki-kare testi ile SPA, RS ve WS analizleriyle gömme izi arar.
 - **Pencere yaklaşımı:** Ki-kare testi görüntünün ilk %10, %25, %50 ve %100'üne ayrı ayrı uygulanır.
 
@@ -22,7 +22,7 @@ python -m streamlit run panel.py
 
 Arayüz güncel bir Streamlit sürümü ister (1.69 ile denendi).
 
-Ana sayfadan ya da üst menüden bir bölüm seçilir, sonra görüntü yüklenir. PNG, BMP, JPG ve WEBP kabul edilir.
+Ana sayfadan bir araç seçilir, sonra görüntü yüklenir. PNG, BMP, JPG ve WEBP kabul edilir.
 JPG ve kayıplı WEBP dosyalarının içine veri gömülebilir (çıktı PNG olur), ancak dosyanın kendisi üzerinde LSB testi yapılmaz.
 
 | Bölüm | Araç | İçeriği |
@@ -31,8 +31,8 @@ JPG ve kayıplı WEBP dosyalarının içine veri gömülebilir (çıktı PNG olu
 | Gizle | Resim gömme | Başka bir resmi gizler (isteğe bağlı anahtarla karıştırma) |
 | Gizle | Doluluk oranıyla gömme | Seçilen oranda rastgele bit yazar, analiz denemeleri içindir |
 | Gizle | Kenar tabanlı gömme | Mesajı en güçlü kenar piksellerinden başlayarak yazar |
-| Çıkar | Mesajı çıkar, Resmi çıkar, Kenar mesajını çıkar | Panelin kendi gömdüğü veriyi okur |
-| Çıkar | Dış görseli tara | Başka araçlarla gizlenmiş düz yazıları arar |
+| Çıkar | Mesajı çıkar | Panelin gömdüğü mesajı ve başka araçlarla parolasız gizlenen düz yazıları okur |
+| Çıkar | Resmi çıkar, Kenar mesajını çıkar | Panelin kendi gömdüğü veriyi okur |
 | Analiz | Karar | Birleşik karar, ki-kare skor tablosu ve SPA, RS, WS oran tahminleri |
 | Analiz | Şüpheli bölge | Blok blok WS tahmini, Otsu eşikleme, morfolojik açma ve kontur |
 | İncele | Histogram çiftleri | (2k, 2k+1) çiftlerinin sayı farkları |
@@ -49,9 +49,14 @@ Varsayılanlar: ki-kare eşiği 99, en küçük pencere ilk %25, oran tahmini e�
 3. Önce 32 bitlik mesaj uzunluğu, ardından mesaj bu sırayla son bitlere yazılır.
 
 Gömme yalnızca son biti değiştirdiği için okuyan taraf aynı kenar sırasını yeniden üretir.
-Az miktarda veri gömüldüğünde testler bu yöntemi çoğu zaman fark edemez.
+Az miktarda veri gömüldüğünde istatistik testleri bu yöntemi çoğu zaman fark edemez; mesaj yine de okunduğu için
+**Karar** şüpheli der.
 
-## Dış görsel tarama
+## Dış yazı okuma
+
+**Mesajı çıkar** ve **Karar** araçları bu okumayı yapar. Panelin kendi gömdüğü mesajlar
+(sıralı ve kenar tabanlı) da okunur. Başka araçların yazısı resmin başındaysa bulunur. Karar, okunabilir yazı
+bulursa görüntüyü şüpheli sayar ve yazıyı gösterir.
 
 Son bitler şu birleşimlerle okunur: RGB, BGR ve tek renk kanalı; satır ve sütun sırası; MSB ve LSB önce;
 8 farklı bit kayması (mesajın önünde başlık varsa harfler 8'in katında başlamayabilir).
@@ -75,7 +80,7 @@ Ki-kare testi gömmenin belirli bir sırada ve dengeli bitlerle yapıldığını
   `findContours` ile şüpheli bölge çerçevelenir. Harita yaklaşıktır ve genel kararla birlikte yorumlanmalıdır.
 
 Görüntü şu durumlardan biri varsa **şüpheli** sayılır: ana ki-kare penceresi eşiği aşarsa, SPA/RS/WS
-yöntemlerinden en az ikisi (üç renk kanalının ortancası) oran eşiğini aşarsa ya da dosya kontrolü şüpheli bir şey bulursa. Başka tarama
+yöntemlerinden en az ikisi (üç renk kanalının ortancası) oran eşiğini aşarsa ya da dosya kontrolü şüpheli bir şey bulursa ya da okunabilir gizli yazı bulunursa. Başka tarama
 sıralarındaki ki-kare sonuçları yalnızca ipucu olarak gösterilir.
 
 **Kanal ortancası:** SPA, RS ve WS tahminleri her renk kanalı için ayrı hesaplanır; karar için her yöntemde üç kanalın
@@ -101,7 +106,7 @@ Bedeli: eşik yükseldiği için küçük görüntülerde düşük doluluklu gö
 yakalanır. Düz alanlı görüntülerin küçük parçalarında yanlış alarm yine de görülebilir.
 
 **Bilinen sınırlar:** LSB matching, birkaç yüz baytlık mesajlar, şifrelenmemiş düz alanlı resim verisi ve
-JPEG katsayılarına gömme güvenilir biçimde yakalanamaz. Yalnızca tek renk kanalına gömme de kaçabilir, çünkü karar
+JPEG katsayılarına gömme istatistik testleriyle güvenilir biçimde yakalanamaz. Kısa mesajlar yalnızca okunabilirse ayrıca bulunur. Yalnızca tek renk kanalına gömme de kaçabilir, çünkü karar
 kanal ortancasıyla verilir. Gri ve çok dokulu görüntülerde (çim, çakıl gibi)
 ki-kare temiz görüntüde de eşiği aşabilir.
 
@@ -225,7 +230,7 @@ Dosya bazlı ayrıntılar, betik çalıştırıldığında `ki_kare_sonuclar.csv
 |---|---|
 | `panel.py` | Streamlit arayüzü |
 | `.streamlit/config.toml` | Arayüzün koyu tema renkleri |
-| `analiz.py` | Ki-kare, SPA, RS, WS analizleri, blok haritası ve bölge görselleri, dosya kontrolü, gömme ve çıkarma fonksiyonları, kenar tabanlı gömme, dış görsel tarama |
+| `analiz.py` | Ki-kare, SPA, RS, WS analizleri, blok haritası ve bölge görselleri, dosya kontrolü, gömme ve çıkarma fonksiyonları, kenar tabanlı gömme, dış yazı okuma |
 | `toplu_gomme.py` | Toplu gömülü görüntü üretimi |
 | `ki_kare_toplu.py` | Toplu ölçüm: ki-kare tablosu, SPA/RS/WS kural karşılaştırması ve eşik taraması |
 | `temiz/` | Toplu ölçüm için kendi temiz görüntülerinizi koyacağınız klasör (depoda yok) |
