@@ -1,4 +1,4 @@
-# LSB Steganografi ve Steganaliz Paneli
+# LSB Steganaliz Paneli
 
 Dijital Görüntü Çözümleme dersi için hazırlanmış bir proje. Görüntülerin piksel değerlerinin
 en düşük bitine (LSB) veri gizler ve gizli veri olup olmadığını ki-kare (chi-square) testi ile SPA, RS ve WS analizleriyle araştırır.
